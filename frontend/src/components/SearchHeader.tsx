@@ -27,6 +27,7 @@ interface SearchHeaderProps {
   onChangeViewMode: (mode: ViewMode) => void;
   onSelectTag: (tag: string) => void;
   onSubmit: (opts: RunOptions) => void;
+  onStartInstagram: (hashtag: string) => void;
   onFetchTikTok: (hashtag: string, force?: boolean) => void;
 }
 
@@ -35,8 +36,15 @@ const PLATFORM_OPTIONS: SegmentOption<Platform>[] = [
     value: 'instagram',
     label: (
       <>
-        <PlatformIcon platform="instagram" className="h-4 w-4 shrink-0" />
-        Instagram
+        <span aria-hidden="true" className="hidden shrink-0 min-[440px]:inline-flex">
+          <PlatformIcon platform="instagram" className="h-4 w-4" />
+        </span>
+        <span className="inline-flex items-center gap-1">
+          Instagram
+          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-amber-900">
+            Beta
+          </span>
+        </span>
       </>
     ),
   },
@@ -73,11 +81,6 @@ const LIMIT_OPTIONS: SelectOption<number>[] = [
   { value: 500, label: '500 video' },
 ];
 
-const IG_FOCUS_OPTIONS: SelectOption<'reels' | 'posts'>[] = [
-  { value: 'reels', label: 'Reels saja' },
-  { value: 'posts', label: 'Semua post (filter video)' },
-];
-
 export function SearchHeader({
   enabledPlatforms,
   allowMockMode,
@@ -96,13 +99,13 @@ export function SearchHeader({
   onChangeViewMode,
   onSelectTag,
   onSubmit,
+  onStartInstagram,
   onFetchTikTok,
 }: SearchHeaderProps) {
   const [hashtag, setHashtag] = useState(selectedTag || '');
   const [limit, setLimit] = useState(50);
   const [mode, setMode] = useState<RunMode>(!allowMockMode || hasApifyToken ? 'live' : 'mock');
   const [enrichFb, setEnrichFb] = useState(false);
-  const [igResultsType, setIgResultsType] = useState<'reels' | 'posts'>('reels');
   const [showOptions, setShowOptions] = useState(false);
   const [optionsOverflow, setOptionsOverflow] = useState(false);
   const [localError, setLocalError] = useState('');
@@ -154,22 +157,22 @@ export function SearchHeader({
     setHashtag(selectedTag || '');
   }, [selectedTag, displayedPlatform]);
 
-  const isInstagram = displayedPlatform === 'instagram';
   const isFacebook = displayedPlatform === 'facebook';
-  const isTikTok = displayedPlatform === 'tiktok';
   const platformLabel = formatPlatformLabel(displayedPlatform);
   const isDetailed = viewMode === 'detailed';
 
   useEffect(() => {
-    if (!(isDetailed && showOptions && !isTikTok)) {
+    if (!(isDetailed && showOptions && isFacebook)) {
       setOptionsOverflow(false);
       return;
     }
     const timer = window.setTimeout(() => setOptionsOverflow(true), 300);
     return () => window.clearTimeout(timer);
-  }, [isDetailed, showOptions, isTikTok]);
-  const isSimulated = !isTikTok && allowMockMode && (!hasApifyToken || mode === 'mock');
-  const isCoolingDown = !isSimulated && cooldownSeconds > 0;
+  }, [isDetailed, showOptions, isFacebook]);
+  const isSimulated = isFacebook && allowMockMode && (!hasApifyToken || mode === 'mock');
+  const isCoolingDown = activePlatform !== 'instagram' && !isSimulated && cooldownSeconds > 0;
+  const submitDisabled = isSubmitting || isCoolingDown ||
+    (activePlatform !== displayedPlatform && [activePlatform, displayedPlatform].includes('instagram'));
   const visiblePlatformOptions = useMemo(() => {
     const byValue = new Map(PLATFORM_OPTIONS.map((opt) => [opt.value, opt]));
     return enabledPlatforms
@@ -202,6 +205,7 @@ export function SearchHeader({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (submitDisabled) return;
     setLocalError('');
     const cleaned = hashtag.trim().replace(/^#+/, '').replace(/\s+/g, '');
     if (!cleaned) {
@@ -214,13 +218,17 @@ export function SearchHeader({
       return;
     }
 
+    if (activePlatform === 'instagram') {
+      onStartInstagram(cleaned);
+      return;
+    }
+
     onSubmit({
       hashtag: cleaned,
       platforms: [activePlatform],
       limit: isDetailed ? limit : 50,
       mode: allowMockMode ? (hasApifyToken ? mode : 'mock') : 'live',
       enrichFb: activePlatform === 'facebook' && isDetailed && enrichFb,
-      igResultsType: isDetailed ? igResultsType : 'reels',
     });
   };
 
@@ -283,7 +291,7 @@ export function SearchHeader({
           </div>
 
           <div className="flex items-center gap-2">
-            {isDetailed && !isTikTok && (
+            {isDetailed && isFacebook && (
               <div className="animate-panel-in flex items-center gap-2">
                 <SelectMenu
                   ariaLabel="Jumlah video yang dicek"
@@ -311,7 +319,7 @@ export function SearchHeader({
 
             <button
               type="submit"
-              disabled={isSubmitting || isCoolingDown}
+              disabled={submitDisabled}
               className="glass-button-primary inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full px-6 text-sm font-medium text-white transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 sm:flex-none"
             >
               {isSubmitting ? (
@@ -345,7 +353,7 @@ export function SearchHeader({
           />
         </div>
 
-        {!isTikTok && (
+        {isFacebook && (
           <div
             className={`ease-smooth relative z-20 grid transition-[grid-template-rows,opacity,margin] duration-300 ${
               isDetailed && showOptions
@@ -380,33 +388,18 @@ export function SearchHeader({
                   )
                 )}
 
-                {isInstagram && (
-                  <div className="inline-flex items-center gap-2">
-                    <span className="font-medium text-zinc-500">Fokus Instagram:</span>
-                    <SelectMenu
-                      ariaLabel="Fokus konten Instagram"
-                      value={igResultsType}
-                      options={IG_FOCUS_OPTIONS}
-                      onChange={setIgResultsType}
-                      size="sm"
-                    />
-                  </div>
-                )}
-
-                {isFacebook && (
-                  <label className="inline-flex cursor-pointer items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={enrichFb}
-                      onChange={(e) => setEnrichFb(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-zinc-300 text-[#007AFF] accent-[#007AFF]"
-                    />
-                    <span>
-                      Cek detail Reels Facebook{' '}
-                      <span className="text-zinc-400">(jika views disembunyikan)</span>
-                    </span>
-                  </label>
-                )}
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={enrichFb}
+                    onChange={(e) => setEnrichFb(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-zinc-300 text-[#007AFF] accent-[#007AFF]"
+                  />
+                  <span>
+                    Cek detail Reels Facebook{' '}
+                    <span className="text-zinc-400">(jika views disembunyikan)</span>
+                  </span>
+                </label>
               </div>
             </div>
           </div>

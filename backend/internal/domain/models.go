@@ -42,12 +42,11 @@ const (
 )
 
 type RunOptions struct {
-	Hashtag       string     `json:"hashtag"`
-	Platforms     []Platform `json:"platforms"`
-	Limit         int        `json:"limit"`
-	Mode          RunMode    `json:"mode"`
-	EnrichFB      bool       `json:"enrichFb"`
-	IGResultsType string     `json:"igResultsType"`
+	Hashtag   string     `json:"hashtag"`
+	Platforms []Platform `json:"platforms"`
+	Limit     int        `json:"limit"`
+	Mode      RunMode    `json:"mode"`
+	EnrichFB  bool       `json:"enrichFb"`
 }
 
 type NormalizedVideo struct {

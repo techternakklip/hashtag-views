@@ -52,12 +52,6 @@ func DefaultPolicies() map[domain.Platform]Policy {
 			DefaultCooldown: 5 * time.Minute,
 			Note:            "Tanpa batas lokal; cooldown aktif hanya jika TikTok membatasi (HTTP 429)",
 		},
-		domain.PlatformInstagram: {
-			Limit:           20,
-			Window:          60 * time.Minute,
-			DefaultCooldown: 5 * time.Minute,
-			Note:            "Batas aman penarikan Live Instagram",
-		},
 		domain.PlatformFacebook: {
 			Limit:           20,
 			Window:          60 * time.Minute,
@@ -159,7 +153,10 @@ func (l *Limiter) AllStatuses() map[domain.Platform]Status {
 	now := l.nowFn()
 	out := make(map[domain.Platform]Status, len(domain.AllPlatforms))
 	for _, p := range domain.AllPlatforms {
-		b := l.bucketFor(p)
+		b, ok := l.buckets[p]
+		if !ok {
+			continue
+		}
 		pruneBucket(b, now)
 		out[p] = buildStatus(p, b, now)
 	}

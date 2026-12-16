@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Loader2, X } from 'lucide-react';
+import { InstagramResults } from './components/instagram/InstagramResults';
+import { InstagramRunPanel } from './components/instagram/InstagramRunPanel';
 import { ResultSummary } from './components/ResultSummary';
 import { RunHistory } from './components/RunHistory';
 import { SearchHeader, type ViewMode } from './components/SearchHeader';
 import { SegmentedControl, type SegmentOption } from './components/SegmentedControl';
 import { VideoList } from './components/VideoList';
 import { useHashtagTracker } from './hooks/useHashtagTracker';
+import { useInstagramRun } from './hooks/useInstagramRun';
 import { formatPlatformLabel } from './utils/format';
 
 type DetailTab = 'videos' | 'history';
@@ -14,6 +17,7 @@ export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('simple');
   const [showSimpleVideos, setShowSimpleVideos] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('videos');
+  const [instagramRevision, setInstagramRevision] = useState(0);
 
   const {
     enabledPlatforms,
@@ -42,8 +46,37 @@ export function App() {
     startRun,
     fetchTikTok,
     selectTag,
+    refreshInstagramTags,
     clearError,
   } = useHashtagTracker();
+
+  const showInstagram = displayedPlatform === 'instagram';
+  const instagramSelected = showInstagram && activePlatform === 'instagram' && !isBootstrapping;
+  const instagram = useInstagramRun(instagramSelected, () => {
+    setInstagramRevision((revision) => revision + 1);
+  });
+  const instagramRunId = instagram.detail?.run.id;
+  const instagramRunTag = instagram.detail?.run.hashtag;
+  const instagramHistoryKey = selectedTag === instagramRunTag
+    ? `${instagramRevision}:${instagramRunId}:${instagram.status}`
+    : String(instagramRevision);
+
+  useEffect(() => {
+    if (instagramSelected && instagramRunId && instagramRunTag) selectTag(instagramRunTag);
+  }, [instagramSelected, instagramRunId, instagramRunTag, selectTag]);
+
+  useEffect(() => {
+    if (instagramSelected && instagramRunId !== undefined) void refreshInstagramTags();
+  }, [instagramSelected, instagramRunId, instagramRevision, refreshInstagramTags]);
+
+  const startInstagram = (tag: string) => {
+    if ((instagram.status === 'queued' || instagram.status === 'running') &&
+        instagramRunTag === tag.toLowerCase()) {
+      selectTag(instagramRunTag);
+      return;
+    }
+    void instagram.start(tag);
+  };
 
   const topVideoViews = useMemo(() => {
     let maxVal: number | null = null;
@@ -129,31 +162,32 @@ export function App() {
             enabledPlatforms={enabledPlatforms}
             allowMockMode={allowMockMode}
             activePlatform={activePlatform}
-          displayedPlatform={displayedPlatform}
-          isPlatformFading={isPlatformFading}
-          viewMode={viewMode}
-          hasApifyToken={health?.hasApifyToken ?? false}
-          isSubmitting={isSubmitting}
-          selectedTag={selectedTag}
-          trackedTags={trackedTags}
-          rateLimit={activeRateLimit}
-          cooldownSeconds={cooldownSeconds}
-          resetSeconds={resetSeconds}
-          onSelectPlatform={(p) => {
-            setShowSimpleVideos(false);
-            setDetailTab('videos');
-            selectPlatform(p);
-          }}
-          onChangeViewMode={setViewMode}
-          onSelectTag={(tag) => {
-            setShowSimpleVideos(false);
-            selectTag(tag);
-          }}
-          onSubmit={startRun}
-          onFetchTikTok={fetchTikTok}
-        />
+            displayedPlatform={displayedPlatform}
+            isPlatformFading={isPlatformFading}
+            viewMode={viewMode}
+            hasApifyToken={health?.hasApifyToken ?? false}
+            isSubmitting={activePlatform === 'instagram' ? instagram.status === 'starting' : isSubmitting}
+            selectedTag={selectedTag}
+            trackedTags={trackedTags}
+            rateLimit={activeRateLimit}
+            cooldownSeconds={cooldownSeconds}
+            resetSeconds={resetSeconds}
+            onSelectPlatform={(p) => {
+              setShowSimpleVideos(false);
+              setDetailTab('videos');
+              selectPlatform(p);
+            }}
+            onChangeViewMode={setViewMode}
+            onSelectTag={(tag) => {
+              setShowSimpleVideos(false);
+              selectTag(tag);
+            }}
+            onSubmit={startRun}
+            onStartInstagram={startInstagram}
+            onFetchTikTok={fetchTikTok}
+          />
 
-        {activeRun && activeRun.status === 'running' && (
+        {!showInstagram && activeRun?.status === 'running' && activeRun.platforms.includes(activePlatform) && (
           <div
             aria-live="polite"
             className="animate-panel-in glass-surface flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs text-zinc-700"
@@ -187,7 +221,37 @@ export function App() {
             isPlatformFading ? 'platform-fade-out' : 'platform-fade-in'
           }`}
         >
-          {summary && (
+          {showInstagram ? (
+            <>
+              <InstagramRunPanel
+                status={instagram.status}
+                detail={instagram.detail}
+                errorMsg={instagram.errorMsg}
+                stopStatus={instagram.stopStatus}
+                finishSearchState={instagram.finishSearchState}
+                onStop={instagram.stop}
+                onFinishSearch={instagram.finishSearch}
+                onRestart={startInstagram}
+                onRetry={instagram.retry}
+                onDismiss={instagram.dismiss}
+              />
+              {selectedTag && (
+                <InstagramResults
+                  key={selectedTag}
+                  tag={selectedTag}
+                  detailed={isDetailed}
+                  reloadKey={instagramRevision}
+                  historyKey={instagramHistoryKey}
+                  showTotal={instagram.status !== 'succeeded' || selectedTag !== instagramRunTag}
+                  onMonitor={(id) => {
+                    if (instagram.status !== 'starting' && (id !== instagramRunId || instagram.status === 'error')) {
+                      instagram.monitor(id);
+                    }
+                  }}
+                />
+              )}
+            </>
+          ) : summary && (
             <div key={viewMode} className="animate-fade-in space-y-4">
               <ResultSummary
                 key={`${displayedPlatform}:${viewMode}`}

@@ -39,7 +39,6 @@ export interface RunOptions {
   limit: number;
   mode: RunMode;
   enrichFb: boolean;
-  igResultsType: 'reels' | 'posts';
 }
 
 export interface RunRecord {
@@ -120,4 +119,119 @@ export interface TrackedHashtag {
   lastRunAt: string;
   lastRunStatus: string;
   lastRunMode: string;
+}
+
+export type IGRunStatus = 'queued' | 'running' | 'succeeded' | 'stopped' | 'failed';
+
+export type IGStopReason =
+  | 'login_required'
+  | 'checkpoint'
+  | 'login_failed'
+  | 'two_factor_required'
+  | 'rate_limited'
+  | 'unrecognized_response'
+  | 'limit_reached'
+  | 'unreachable'
+  | 'cancelled'
+  | 'cooldown';
+
+export interface IGRun {
+  id: number;
+  hashtag: string;
+  status: IGRunStatus;
+  stopReason: IGStopReason | null;
+  errorMessage: string | null;
+  step: 'search' | 'owners' | null;
+  ownersDone: number;
+  ownersTotal: number;
+  ownersSkipped: number;
+  reelsFound: number;
+  reelsRead: number;
+  searchPages: number;
+  requestsSent: number;
+  queuePosition: number | null;
+  currentOwner: string | null;
+  page: number;
+  unlimited: boolean;
+  stopRequested: boolean;
+  createdAt: string;
+  startedAt: string | null;
+  searchedAt: string | null;
+  progressAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface IGRunEvent {
+  at: string;
+  kind: 'checking' | 'done' | 'skipped_private';
+  owner: string;
+  reels: number;
+}
+
+export interface IGRunGathered {
+  views: number;
+  counted: number;
+  new: number;
+  refreshed: number;
+  leftOut: Record<string, number>;
+}
+
+export interface IGTotalReel {
+  code: string;
+  permalink: string;
+  ownerUsername: string;
+  caption: string;
+  takenAt: string;
+  views: number | null;
+  countedAt: string | null;
+  status: string;
+  checkedAt: string;
+  new: boolean;
+  seenThisRun: boolean;
+}
+
+export interface IGTotal {
+  hashtag: string;
+  at: string;
+  totalViews: number;
+  counted: number;
+  stale: number;
+  leftOut: Record<string, number>;
+  reels: IGTotalReel[];
+}
+
+export interface IGActiveOwner {
+  owner: string;
+  page: number;
+}
+
+export interface IGRunDetail {
+  run: IGRun;
+  gathered: IGRunGathered | null;
+  total: IGTotal | null;
+  events: IGRunEvent[];
+  activeOwners: IGActiveOwner[];
+}
+
+export interface IGHashtagOverview {
+  hashtag: string;
+  total: IGTotal | null;
+  lastRun: IGRun | null;
+  activeRun: IGRun | null;
+}
+
+export interface IGHistoryRun extends IGRun {
+  found: number;
+  new: number;
+  refreshed: number;
+  counted: number;
+  viewsRead: number;
+  totalAfter: number | null;
+  reelsAfter: number;
+  gain: number | null;
+}
+
+export interface IGHashtagHistory {
+  hashtag: string;
+  runs: IGHistoryRun[];
 }

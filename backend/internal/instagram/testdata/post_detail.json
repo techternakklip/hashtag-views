@@ -1,0 +1,58 @@
+{
+    "num_results": 1,
+    "more_available": false,
+    "items": [
+        {
+            "id": "4042015890504787577_1945400178",
+            "pk": "4042015890504787577",
+            "code": "DgYIAlyBaZ5",
+            "media_type": 2,
+            "product_type": "clips",
+            "taken_at": 1796065901,
+            "clips_tab_pinned_user_ids": [],
+            "timeline_pinned_user_ids": [],
+            "coauthor_producers": [],
+            "invited_coauthor_producers": [],
+            "is_paid_partnership": false,
+            "caption_is_edited": true,
+            "caption": {
+                "pk": "18233816164335762",
+                "created_at": 1796066769,
+                "created_at_utc": 1796066769,
+                "media_id": "4042015890504787577",
+                "status": "Active",
+                "type": 1,
+                "user_id": "1945400178",
+                "text": "Ferrari FXX EVO Flyby \n#ferrari #ferrarifxx #v12 #cars #racecar"
+            },
+            "like_count": 530,
+            "comment_count": 2,
+            "reshare_count": 30,
+            "media_repost_count": 27,
+            "play_count": 4576,
+            "ig_play_count": 4549,
+            "fb_play_count": 27,
+            "video_duration": 10.899999618530273,
+            "like_and_view_counts_disabled": false,
+            "has_views_fetching": true,
+            "user": {
+                "pk": "1945400178",
+                "id": "1945400178",
+                "username": "adelheid_dagoat",
+                "full_name": "Adelheid DaGoat",
+                "is_private": false,
+                "is_verified": false
+            },
+            "owner": {
+                "pk": "1945400178",
+                "id": "1945400178",
+                "username": "adelheid_dagoat",
+                "full_name": "Adelheid DaGoat",
+                "is_private": false,
+                "is_verified": false
+            }
+        }
+    ],
+    "auto_load_more_enabled": false,
+    "status": "ok"
+}

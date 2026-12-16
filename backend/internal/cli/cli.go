@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -64,6 +65,8 @@ func Run(args []string, stdout, stderr io.Writer) error {
 		return runReport(repo, rest, stdout, stderr)
 	case "export":
 		return runExport(repo, rest, stdout, stderr)
+	case "ig-probe":
+		return runIGProbe(cfg, repo, rest, stdout, stderr)
 	default:
 		printUsage(stderr)
 		return fmt.Errorf("subcommand tidak dikenal: %q", cmd)
@@ -80,9 +83,23 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 	}
 
 	logger := slog.New(slog.NewTextHandler(stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	handler := api.NewHandler(repo, runner).
 		WithEnabledPlatforms(cfg.EnabledPlatforms).
 		WithAllowMockMode(cfg.AllowMockMode)
+	noRunner := make(chan struct{})
+	close(noRunner)
+	var igDone <-chan struct{} = noRunner
+	if slices.Contains(cfg.EnabledPlatforms, string(domain.PlatformInstagram)) {
+		igRuns, done, err := startIGRunner(ctx, cfg, repo, logger)
+		if err != nil {
+			return err
+		}
+		handler.WithInstagram(igRuns)
+		igDone = done
+	}
 	router := api.NewRouter(handler, api.RouterOptions{
 		AllowedOrigin:   cfg.FrontendOrigin,
 		FrontendDistDir: cfg.FrontendDistDir,
@@ -98,9 +115,6 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -124,7 +138,9 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 		logger.Info("shutting down HTTP server")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return srv.Shutdown(shutdownCtx)
+		err := srv.Shutdown(shutdownCtx)
+		<-igDone
+		return err
 	}
 }
 
@@ -132,11 +148,10 @@ func runFetch(runner *service.Runner, args []string, stdout, stderr io.Writer) e
 	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	hashtag := fs.String("hashtag", "", "Hashtag target (contoh: gta atau #gta)")
-	platformsRaw := fs.String("platforms", "ig,fb", "Platform target: ig, fb, atau ig,fb")
+	platformsRaw := fs.String("platforms", "fb", "Platform target: fb (Instagram: ig-probe atau /api/instagram/runs)")
 	limit := fs.Int("limit", 50, "Limit item per platform")
 	mock := fs.Bool("mock", false, "Jalankan mode simulasi tanpa kredit Apify")
 	enrichFB := fs.Bool("enrich-fb", false, "Enrich video FB yang views-nya kosong dengan FB Reels Scraper")
-	igType := fs.String("ig-type", "reels", "resultsType Instagram: reels atau posts")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -158,12 +173,11 @@ func runFetch(runner *service.Runner, args []string, stdout, stderr io.Writer) e
 		strings.TrimLeft(strings.TrimSpace(*hashtag), "#"), *platformsRaw, *limit, mode)
 
 	rec, summary, err := runner.RunSync(ctx, domain.RunOptions{
-		Hashtag:       *hashtag,
-		Platforms:     platforms,
-		Limit:         *limit,
-		Mode:          mode,
-		EnrichFB:      *enrichFB,
-		IGResultsType: *igType,
+		Hashtag:   *hashtag,
+		Platforms: platforms,
+		Limit:     *limit,
+		Mode:      mode,
+		EnrichFB:  *enrichFB,
 	})
 	if err != nil {
 		return err

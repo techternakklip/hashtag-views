@@ -1,0 +1,357 @@
+{
+ "data": {
+  "fetch__XDTUserDict": {
+   "clips_connection": {
+    "edges": [
+     {
+      "node": {
+       "media": {
+        "pk": "4034196241321740205",
+        "id": "4034196241321740205_1945400178",
+        "code": "Df8WBt-Mset",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 2137758,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 351,
+        "like_count": 225594,
+        "clips_tab_pinned_user_ids": [
+         "1945400178"
+        ],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4003539670624736318",
+        "id": "4003539670624736318_1945400178",
+        "code": "DePbh5nxZQ-",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 2080628,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 798,
+        "like_count": 223738,
+        "clips_tab_pinned_user_ids": [
+         "1945400178"
+        ],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "3875320684302370480",
+        "id": "3875320684302370480_1945400178",
+        "code": "DXH56FKkQaw",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 1932702,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 295,
+        "like_count": 241289,
+        "clips_tab_pinned_user_ids": [
+         "1945400178"
+        ],
+        "media_type": 2,
+        "coauthor_producers": [
+         {
+          "pk": "3236183580",
+          "id": "3236183580",
+          "username": "armani_rt"
+         }
+        ]
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4043587875097660300",
+        "id": "4043587875097660300_1945400178",
+        "code": "Dgdtb-hRcuM",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 105034,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 10,
+        "like_count": 6168,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4043446077813466796",
+        "id": "4043446077813466796_1945400178",
+        "code": "DgdNMjghKas",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 34155,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 3,
+        "like_count": 1844,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4043168559382613947",
+        "id": "4043168559382613947_1945400178",
+        "code": "DgcOGIVB0-7",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 69756,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 8,
+        "like_count": 4022,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4042971464428147262",
+        "id": "4042971464428147262_1945400178",
+        "code": "DgbhSBWR9I-",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 85200,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 21,
+        "like_count": 6464,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4042781961398745556",
+        "id": "4042781961398745556_1945400178",
+        "code": "Dga2MY5h3nU",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 39288,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 4,
+        "like_count": 1806,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4042713945440802609",
+        "id": "4042713945440802609_1945400178",
+        "code": "DgamuoGhFcx",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 50518,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 10,
+        "like_count": 3278,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4042471595041083039",
+        "id": "4042471595041083039_1945400178",
+        "code": "DgZvn9tB86f",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 341495,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 64,
+        "like_count": 29012,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4042420858743369485",
+        "id": "4042420858743369485_1945400178",
+        "code": "DgZkFp2By8N",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 31243,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 46,
+        "like_count": 2357,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4042418225995511398",
+        "id": "4042418225995511398_1945400178",
+        "code": "DgZjfV6BvZm",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 109047,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 63,
+        "like_count": 3851,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     }
+    ],
+    "page_info": {
+     "end_cursor": "AQHTBP8nbWHXw1WzOaT9CUoNoAbpKmxe6eCgNuxZ5JSNDQwA8sz7VNXYaYtx3i4pmmb13ljwUJTDxNYMHO_vYyu-xw",
+     "has_next_page": true
+    }
+   }
+  }
+ },
+ "extensions": {
+  "server_metadata": {
+   "request_start_time_ms": 1796281787377,
+   "time_at_flush_ms": 1796281787595
+  },
+  "is_final": true
+ }
+}

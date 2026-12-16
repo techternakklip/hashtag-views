@@ -210,6 +210,9 @@ func (r *Repository) GetHashtagSummaryByPlatform(ctx context.Context, hashtag st
 	if platform == domain.PlatformTikTok {
 		return r.getAggregateSummary(ctx, platform, hashtag)
 	}
+	if platform == domain.PlatformInstagram {
+		return r.igSummary(ctx, hashtag)
+	}
 
 	summary := domain.HashtagSummary{
 		Hashtag: hashtag,
@@ -227,6 +230,8 @@ func (r *Repository) GetHashtagSummaryByPlatform(ctx context.Context, hashtag st
 	if platform != "" {
 		whereClause += " AND v.platform = ?"
 		args = append(args, string(platform))
+	} else {
+		whereClause += " AND v.platform <> 'instagram'"
 	}
 
 	query := fmt.Sprintf(`
@@ -363,6 +368,8 @@ func (r *Repository) cumulativeTotalsAsOfRun(ctx context.Context, hashtag string
 	if platform != "" {
 		whereClause += " AND platform = ?"
 		args = append(args, string(platform))
+	} else {
+		whereClause += " AND platform <> 'instagram'"
 	}
 
 	query := fmt.Sprintf(`
@@ -461,6 +468,9 @@ func (r *Repository) listRunHistory(ctx context.Context, hashtag string, platfor
 }
 
 func (r *Repository) ListHashtagVideos(ctx context.Context, hashtag string, opts domain.VideoQueryOptions) ([]domain.VideoViewRow, error) {
+	if opts.Platform == string(domain.PlatformInstagram) {
+		return r.igVideos(ctx, hashtag, opts)
+	}
 	var whereClauses []string
 	args := []any{hashtag}
 	whereClauses = append(whereClauses, "rn = 1")
@@ -470,6 +480,8 @@ func (r *Repository) ListHashtagVideos(ctx context.Context, hashtag string, opts
 		opts.Platform == string(domain.PlatformTikTok) {
 		whereClauses = append(whereClauses, "platform = ?")
 		args = append(args, opts.Platform)
+	} else {
+		whereClauses = append(whereClauses, "platform <> 'instagram'")
 	}
 
 	if q := strings.TrimSpace(opts.Search); q != "" {
@@ -582,6 +594,9 @@ func (r *Repository) ListTrackedHashtagsByPlatform(ctx context.Context, platform
 	if platform == domain.PlatformTikTok {
 		return r.listAggregateTrackedHashtags(ctx, platform)
 	}
+	if platform == domain.PlatformInstagram {
+		return r.igTrackedHashtags(ctx)
+	}
 
 	var (
 		runFilter   string
@@ -593,6 +608,8 @@ func (r *Repository) ListTrackedHashtagsByPlatform(ctx context.Context, platform
 		runFilter = "WHERE platforms LIKE ?"
 		videoFilter = "WHERE platform = ?"
 		args = []any{like, string(platform), string(platform), like}
+	} else {
+		videoFilter = "WHERE platform <> 'instagram'"
 	}
 
 	query := fmt.Sprintf(`

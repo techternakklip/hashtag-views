@@ -1,0 +1,106 @@
+package instagram
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"sync"
+)
+
+type Call struct {
+	Endpoint Endpoint
+	Key      string
+}
+
+type fixtureResponse struct {
+	body []byte
+	err  error
+}
+
+type FixtureProvider struct {
+	files fs.FS
+
+	mu        sync.Mutex
+	responses map[Call]fixtureResponse
+	calls     []Call
+}
+
+func NewFixtureProvider(files fs.FS) *FixtureProvider {
+	return &FixtureProvider{files: files, responses: map[Call]fixtureResponse{}}
+}
+
+func SearchKey(tag, cursor string) string { return tag + "|" + cursor }
+
+func ProfileReelsKey(userID, cursor string) string { return userID + "|" + cursor }
+
+func (p *FixtureProvider) Serve(endpoint Endpoint, key, file string) error {
+	body, err := fs.ReadFile(p.files, file)
+	if err != nil {
+		return fmt.Errorf("fixture %s: %w", file, err)
+	}
+	p.ServeBody(endpoint, key, body)
+	return nil
+}
+
+func (p *FixtureProvider) ServeBody(endpoint Endpoint, key string, body []byte) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.responses[Call{endpoint, key}] = fixtureResponse{body: body}
+}
+
+func (p *FixtureProvider) Fail(endpoint Endpoint, key string, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.responses[Call{endpoint, key}] = fixtureResponse{err: err}
+}
+
+func (p *FixtureProvider) Calls() []Call {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]Call(nil), p.calls...)
+}
+
+func (p *FixtureProvider) RequestsSent() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.calls)
+}
+
+func (p *FixtureProvider) respond(ctx context.Context, endpoint Endpoint, key string) ([]byte, error) {
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	call := Call{endpoint, key}
+	p.calls = append(p.calls, call)
+	res, ok := p.responses[call]
+	if !ok {
+		return nil, fmt.Errorf("fixture: no %s response for %q", endpoint, key)
+	}
+	return res.body, res.err
+}
+
+func (p *FixtureProvider) SearchHashtag(ctx context.Context, tag, cursor string) (SearchPage, error) {
+	body, err := p.respond(ctx, EndpointSearch, SearchKey(tag, cursor))
+	if err != nil {
+		return SearchPage{}, err
+	}
+	return parseSearchPage(body)
+}
+
+func (p *FixtureProvider) ListProfileReels(ctx context.Context, userID, cursor string) (ProfileReelsPage, error) {
+	body, err := p.respond(ctx, EndpointProfileReels, ProfileReelsKey(userID, cursor))
+	if err != nil {
+		return ProfileReelsPage{}, err
+	}
+	return parseProfileReelsPage(body)
+}
+
+func (p *FixtureProvider) GetPostDetail(ctx context.Context, code string) (PostDetail, error) {
+	body, err := p.respond(ctx, EndpointPostDetail, code)
+	if err != nil {
+		return PostDetail{}, err
+	}
+	return parsePostDetail(body)
+}

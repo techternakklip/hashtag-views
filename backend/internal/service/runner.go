@@ -45,11 +45,9 @@ func NewRunner(repo *store.Repository, apifyClient *apify.Client, cfg config.Con
 	}
 
 	live := map[domain.Platform]provider.HashtagProvider{
-		domain.PlatformInstagram: provider.NewInstagramProvider(apifyClient, cfg.IGHashtagActor),
 		domain.PlatformFacebook:  provider.NewFacebookProvider(apifyClient, cfg.FBHashtagActor, cfg.FBReelsActor),
 	}
 	mock := map[domain.Platform]provider.HashtagProvider{
-		domain.PlatformInstagram: provider.NewMockProvider(domain.PlatformInstagram, stepFnFor(domain.PlatformInstagram)),
 		domain.PlatformFacebook:  provider.NewMockProvider(domain.PlatformFacebook, stepFnFor(domain.PlatformFacebook)),
 	}
 
@@ -100,7 +98,7 @@ func (r *Runner) ValidateAndNormalizeOptions(opts domain.RunOptions) (domain.Run
 	opts.Hashtag = tag
 
 	if len(opts.Platforms) == 0 {
-		opts.Platforms = []domain.Platform{domain.PlatformInstagram, domain.PlatformFacebook}
+		opts.Platforms = []domain.Platform{domain.PlatformFacebook}
 	} else {
 		seen := make(map[domain.Platform]bool)
 		var cleaned []domain.Platform
@@ -111,6 +109,9 @@ func (r *Runner) ValidateAndNormalizeOptions(opts domain.RunOptions) (domain.Run
 			}
 			if norm == domain.PlatformTikTok {
 				return opts, errors.New("TikTok mengambil data langsung dari TikTok (/api/tiktok/fetch), bukan Apify runner")
+			}
+			if norm == domain.PlatformInstagram {
+				return opts, errors.New("Instagram dihitung lewat /api/instagram/runs, bukan Apify runner")
 			}
 			if !seen[norm] {
 				seen[norm] = true
@@ -135,12 +136,6 @@ func (r *Runner) ValidateAndNormalizeOptions(opts domain.RunOptions) (domain.Run
 	}
 	if opts.Mode == domain.ModeLive && !r.hasApifyToken {
 		return opts, errors.New("APIFY_API_TOKEN belum diisi di .env; aktifkan mode Demo (Mock) atau isi token Apify terlebih dahulu")
-	}
-
-	if strings.EqualFold(strings.TrimSpace(opts.IGResultsType), "posts") {
-		opts.IGResultsType = "posts"
-	} else {
-		opts.IGResultsType = "reels"
 	}
 
 	return opts, nil

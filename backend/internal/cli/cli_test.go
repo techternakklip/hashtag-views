@@ -17,7 +17,7 @@ func TestCLIFetchReportAndExportWorkflow(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 
-	if err := Run([]string{"fetch", "--hashtag", "#GTA", "--platforms", "ig,fb", "--limit", "10", "--mock"}, &stdout, &stderr); err != nil {
+	if err := Run([]string{"fetch", "--hashtag", "#GTA", "--platforms", "fb", "--limit", "10", "--mock"}, &stdout, &stderr); err != nil {
 		t.Fatalf("fetch run 1 failed: %v (stderr=%s)", err, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "RINGKASAN TOTAL REAL VIEWS: #gta") {
@@ -25,10 +25,10 @@ func TestCLIFetchReportAndExportWorkflow(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := Run([]string{"fetch", "--hashtag", "gta", "--platforms", "ig,fb", "--limit", "10", "--mock"}, &stdout, &stderr); err != nil {
+	if err := Run([]string{"fetch", "--hashtag", "gta", "--platforms", "fb", "--limit", "10", "--mock"}, &stdout, &stderr); err != nil {
 		t.Fatalf("fetch run 2 failed: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "Delta vs Run Lalu : +1.327.350 views (+4 video baru)") {
+	if !strings.Contains(stdout.String(), "Delta vs Run Lalu : +654.090 views (+2 video baru)") {
 		t.Fatalf("expected formatted delta in run 2 output, got: %s", stdout.String())
 	}
 

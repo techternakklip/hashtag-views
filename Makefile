@@ -1,7 +1,7 @@
-.PHONY: dev dev-backend dev-frontend build test vet fetch report export clean
+.PHONY: dev dev-backend dev-frontend build test vet fetch report export clean ig-probe ig-probe-check ig-probe-session ig-probe-login ig-probe-detail
 
 HASHTAG ?= gta
-PLATFORMS ?= ig,fb
+PLATFORMS ?= fb
 LIMIT ?= 50
 FORMAT ?= csv
 OUT ?= ./exports
@@ -24,7 +24,7 @@ build:
 
 test:
 	cd backend && go test -v -race ./...
-	cd frontend && npx tsc --noEmit && npm run build
+	cd frontend && npm test && npm run build
 
 vet:
 	cd backend && go vet ./...
@@ -40,3 +40,26 @@ export:
 
 clean:
 	rm -rf bin backend/meta-views frontend/dist
+
+# Instagram, read by our own engine (session cookie of the dummy account). One request at a time, paced.
+# Check the config and the cookie, print the requests a probe would send. Sends nothing.
+ig-probe-check:
+	cd backend && go run ./cmd/meta-views ig-probe -check $(if $(tag),-tag=$(tag))
+
+# Two requests: read the page tokens with the session, then one search.
+ig-probe-session:
+	cd backend && go run ./cmd/meta-views ig-probe -session $(if $(tag),-tag=$(tag)) $(if $(keep),-keep)
+
+# Three requests: sign in as IG_USERNAME, save the session, read the page tokens with it.
+ig-probe-login:
+	cd backend && go run ./cmd/meta-views ig-probe -login
+
+# One search-mode run against real Instagram, in the terminal. keep=1 keeps the answers in data/probe-responses/.
+ig-probe:
+	@test -n "$(tag)" || (echo "usage: make ig-probe tag=starwarsindo" && exit 1)
+	cd backend && go run ./cmd/meta-views ig-probe -tag=$(tag) $(if $(keep),-keep)
+
+# One post-detail request for one Reel (the engine does not use it).
+ig-probe-detail:
+	@test -n "$(code)" || (echo "usage: make ig-probe-detail code=DgYIAlyBaZ5" && exit 1)
+	cd backend && go run ./cmd/meta-views ig-probe -detail=$(code) $(if $(keep),-keep)

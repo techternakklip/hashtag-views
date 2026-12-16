@@ -14,7 +14,6 @@ const (
 	DefaultPort             = "8080"
 	DefaultDBRelPath        = "./data/hashtag-views.db"
 	DefaultFrontendOrigin   = "http://localhost:5173"
-	DefaultIGHashtagActor   = "apify/instagram-hashtag-scraper"
 	DefaultFBHashtagActor   = "apify/facebook-hashtag-scraper"
 	DefaultFBReelsActor     = "apify/facebook-reels-scraper"
 	DefaultEnabledPlatforms = "instagram,facebook,tiktok"
@@ -27,7 +26,6 @@ type Config struct {
 	DBPath           string
 	FrontendOrigin   string
 	ApifyAPIToken    string
-	IGHashtagActor   string
 	FBHashtagActor   string
 	FBReelsActor     string
 	FrontendDistDir  string
@@ -61,7 +59,6 @@ func Load() Config {
 		DBPath:          filepath.Clean(dbPath),
 		FrontendOrigin:  getEnvOrDefault("FRONTEND_ORIGIN", DefaultFrontendOrigin),
 		ApifyAPIToken:   os.Getenv("APIFY_API_TOKEN"),
-		IGHashtagActor:  getEnvOrDefault("APIFY_IG_HASHTAG_ACTOR", DefaultIGHashtagActor),
 		FBHashtagActor:  getEnvOrDefault("APIFY_FB_HASHTAG_ACTOR", DefaultFBHashtagActor),
 		FBReelsActor:     getEnvOrDefault("APIFY_FB_REELS_ACTOR", DefaultFBReelsActor),
 		FrontendDistDir:  filepath.Join(root, "frontend", "dist"),

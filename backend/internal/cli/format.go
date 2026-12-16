@@ -83,7 +83,8 @@ func printUsage(out io.Writer) {
 
 Usage:
   meta-views serve  [--host 127.0.0.1] [--port 8080]
-  meta-views fetch  --hashtag <tag> [--platforms ig,fb] [--limit 50] [--mock] [--enrich-fb] [--ig-type reels]
+  meta-views fetch  --hashtag <tag> [--platforms fb] [--limit 50] [--mock] [--enrich-fb]
   meta-views report --hashtag <tag>
-  meta-views export --hashtag <tag> [--format csv|json] [--out ./exports]`)
+  meta-views export --hashtag <tag> [--format csv|json] [--out ./exports]
+  meta-views ig-probe -tag <tag> | -check [-tag <tag>] | -session | -login | -detail <code> [-keep]`)
 }

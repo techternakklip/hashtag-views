@@ -1,6 +1,10 @@
 import type {
   HashtagSummary,
   HealthResponse,
+  IGHashtagHistory,
+  IGHashtagOverview,
+  IGRun,
+  IGRunDetail,
   Platform,
   RateLimitsResponse,
   RateLimitStatus,
@@ -114,4 +118,49 @@ export function fetchTikTokHashtag(hashtag: string, force = false): Promise<TikT
 export function getExportUrl(tag: string, format: 'csv' | 'json', platform: Platform): string {
   const sp = new URLSearchParams({ format, platform });
   return `${API_BASE}/api/hashtags/${encodeURIComponent(tag)}/export?${sp.toString()}`;
+}
+
+export function startInstagramRun(hashtag: string, signal?: AbortSignal): Promise<{ id: number }> {
+  return requestJSON<{ id: number }>('/api/instagram/runs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ hashtag }),
+    signal,
+  });
+}
+
+export async function fetchInstagramRuns(signal?: AbortSignal): Promise<IGRun[]> {
+  const data = await requestJSON<{ runs: IGRun[] }>('/api/instagram/runs', { signal });
+  return data.runs;
+}
+
+export function fetchInstagramRun(runId: number, signal?: AbortSignal): Promise<IGRunDetail> {
+  return requestJSON<IGRunDetail>(`/api/instagram/runs/${runId}`, { signal });
+}
+
+export function stopInstagramRun(runId: number): Promise<{ id: number }> {
+  return requestJSON<{ id: number }>(`/api/instagram/runs/${runId}/stop`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+}
+
+export function finishInstagramSearch(runId: number): Promise<{ id: number }> {
+  return requestJSON<{ id: number }>(`/api/instagram/runs/${runId}/finish-search`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+}
+
+export function fetchInstagramHashtag(tag: string, signal?: AbortSignal): Promise<IGHashtagOverview> {
+  return requestJSON<IGHashtagOverview>(`/api/instagram/hashtags/${encodeURIComponent(tag)}`, { signal });
+}
+
+export function fetchInstagramHistory(tag: string, signal?: AbortSignal): Promise<IGHashtagHistory> {
+  return requestJSON<IGHashtagHistory>(
+    `/api/instagram/hashtags/${encodeURIComponent(tag)}/history`,
+    { signal },
+  );
 }

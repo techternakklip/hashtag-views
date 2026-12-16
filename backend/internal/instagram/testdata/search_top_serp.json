@@ -1,0 +1,1044 @@
+{
+ "data": {
+  "xdt_fbsearch__top_serp_graphql": {
+   "edges": [
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "1886249439230512287",
+        "id": "1886249439230512287_1531928231",
+        "code": "BotTd8HHUyf",
+        "media_type": 2,
+        "original_width": 640,
+        "original_height": 640,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1539078976,
+        "caption": {
+         "text": "It's the time to make your forces much stronger!!\nStar Wars Helmet Replica\nIndonesia 🇮🇩\nPre Order Only\nWhatsapp : +62895705506291\n.\nFollow us for more updates\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n#starwars #starwarshelmet #stormtrooper #clonetroooper #deathtrooper #stormtrooperhelmet #clonetrooperhelmet #deathtrooperhelmet #jualstarwars #starwarsindo #starwarsindonesia #order66 #501stlegion"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 1,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 479,
+        "comment_count": 26,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3946093799377788202",
+        "id": "3946093799377788202_1531928231",
+        "code": "DbDV2c6SN0q",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1784631477,
+        "caption": {
+         "text": "Every cut, every layer, every detail takes time to make your helmet stand out ✨\n\n#starwars #starwarshelmet #starwarsindo #starwarsindonesia #jualstarwars"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 592,
+        "comment_count": 18,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3766845555654962909",
+        "id": "3766845555654962909_1475865376",
+        "code": "DRGhhNEkq7d",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1475865376",
+         "username": "garvin_toys",
+         "id": "1475865376",
+         "full_name": "GRVN",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1763263194,
+        "caption": {
+         "text": "Lucu juga nih BB-8 Starwars\n\nBy Lucasfilm disney\nUnit menngunakan batre AA\nBerjalan baik\nCakep buat display juga 😍\n\n#starwars #starwarsindo #koleksistarwars #bb8 #bb8droid #jualmainan #jualmainanstarwars #robotjadul #robotstarwars #mainanjadul #robotjadul"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 44,
+        "comment_count": 7,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3788201797862213169",
+        "id": "3788201797862213169_1531928231",
+        "code": "DSSZXbjEsYx",
+        "media_type": 2,
+        "original_width": 360,
+        "original_height": 640,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1765809156,
+        "caption": {
+         "text": "Built to endure brutal firefights, tight corridors, and zero mercy missions. Designed for commandos who move fast, strike hard, and never retreat. 🔥\n.\n.\n.\n.\n#starwars #republiccommando #republiccommandohelmet #clonecommando #jualstarwars #starwarshelmet #starwarsfans #starwarsid #starwarsindo"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 1,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 264,
+        "comment_count": 1,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "2795833304982364883",
+        "id": "2795833304982364883_50415294234",
+        "code": "CbMy5PyriLT",
+        "media_type": 8,
+        "original_width": 1080,
+        "original_height": 1350,
+        "user": {
+         "pk": "50415294234",
+         "username": "nizzend",
+         "id": "50415294234",
+         "full_name": "Manipulation Art Creator",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1647509323,
+        "caption": {
+         "text": "Star Wars : Alan the Last Jedi\n\n📸 : @alanwalkermusic\n🎨 : Photoshop CC\n\n#manipulationart #photoshopindo #photomanipulation #editorberproses #photoshopvikings #editorfoto #photoshopart #editorkeren #manipulationedit #pscreativers #manipulationclan #manipulationsquad #psfantasy #entersurrealism #enter_visual_  #photoshopindonesia #entersurrealism #beautifulartvisuals #enter_imagination #darkspacearts #editan #skywalkers #starwarsindonesia #starwarsindo #alanwalkerindonesia #walkerscreate #walkersjoin #alanwalkerart #worldofwalkers #worldofwalker #w4lk3r5j01n"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": 2,
+        "carousel_media": [
+         {
+          "id": "2795833298724500597_50415294234",
+          "pk": "2795833298724500597",
+          "media_type": 1,
+          "original_height": 1350,
+          "original_width": 1080,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "2795833115501515258_50415294234",
+          "pk": "2795833115501515258",
+          "media_type": 2,
+          "original_height": 900,
+          "original_width": 720,
+          "is_dash_eligible": 1,
+          "number_of_qualities": 1
+         }
+        ],
+        "accessibility_caption": "Photo shared by Manipulation Art Creator on March 17, 2022 tagging @alanwalkermusic, @photoshop.ps, @starwarsid, @enter.imagination, @manipulation.clan, @photoshop_indonesia, @learn__photoshop, @manipulation.squad, @entersurrealism, and @star.warsindonesia.",
+        "like_count": 32,
+        "comment_count": 6,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "1318133440297821426",
+        "id": "1318133440297821426_3272172089",
+        "code": "BJK82FTg-Ty",
+        "media_type": 1,
+        "original_width": 1080,
+        "original_height": 1080,
+        "user": {
+         "pk": "3272172089",
+         "username": "bedakbuku",
+         "id": "3272172089",
+         "full_name": "Bedak Buku",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1471353772,
+        "caption": {
+         "text": "Champions of the Force: Star Wars Legends\n(Book #3 in the Star Wars: The Jedi Academy Trilogy Series)\nby Kevin J. Anderson\nCondition: 90%\nFormat: Paperback\nLanguage: English\nRelease Date: September 1994\nPublisher: Del Rey\n336 Pages\n100rb rups"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": "Photo by Bedak Buku on August 16, 2016.",
+        "like_count": 11,
+        "comment_count": 6,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3791469156684990596",
+        "id": "3791469156684990596_1475865376",
+        "code": "DSeARwlDwiE",
+        "media_type": 8,
+        "original_width": 720,
+        "original_height": 960,
+        "user": {
+         "pk": "1475865376",
+         "username": "garvin_toys",
+         "id": "1475865376",
+         "full_name": "GRVN",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1766198366,
+        "caption": {
+         "text": "D-O Droid Starwars\nLucas film Hasbro \nElektrik On\nSuara ON\nUnit jalan ngaciiirrrr\n\n#dodroid #dodroidstarwars #starwarstoys\n#starwars #starwarsindo #koleksistarwars #bb8 #bb8droid #jualmainan #jualmainanstarwars #robotjadul #robotstarwars #mainanjadul #robotjadul"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": 3,
+        "carousel_media": [
+         {
+          "id": "3791468063498380908_1475865376",
+          "pk": "3791468063498380908",
+          "media_type": 2,
+          "original_height": 960,
+          "original_width": 720,
+          "is_dash_eligible": 1,
+          "number_of_qualities": 2
+         },
+         {
+          "id": "3791469151056252629_1475865376",
+          "pk": "3791469151056252629",
+          "media_type": 1,
+          "original_height": 1910,
+          "original_width": 1440,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "3791469151005941784_1475865376",
+          "pk": "3791469151005941784",
+          "media_type": 1,
+          "original_height": 1910,
+          "original_width": 1440,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         }
+        ],
+        "accessibility_caption": null,
+        "like_count": 10,
+        "comment_count": 0,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "2749223863996299052",
+        "id": "2749223863996299052_1569463466",
+        "code": "CYnNInNhrcs",
+        "media_type": 8,
+        "original_width": 1080,
+        "original_height": 1080,
+        "user": {
+         "pk": "1569463466",
+         "username": "eliezer_shandx",
+         "id": "1569463466",
+         "full_name": "Eliezer S Pratama",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1641953045,
+        "caption": {
+         "text": "Order no 7\nThis Hilt belong to Darth Vader\n\nSpecial custom for Christmas gift..\nHas been sent to bali💪💪\n\n#lightsaber #customlightsaber #starwars #starwarsindonesia #order66 #jedi #youngling #fanmade #starwarsfanmade #starwarsnerd #starwarsindo #starwarsfanboy #saberforge #sabersmith #lightsaberindonesia #lasersword #customsaber #customhilt #sith #order666 #maytheforcebewithyou"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": 3,
+        "carousel_media": [
+         {
+          "id": "2749223859885909047_1569463466",
+          "pk": "2749223859885909047",
+          "media_type": 1,
+          "original_height": 1080,
+          "original_width": 1080,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "2749223780563067014_1569463466",
+          "pk": "2749223780563067014",
+          "media_type": 2,
+          "original_height": 720,
+          "original_width": 720,
+          "is_dash_eligible": 1,
+          "number_of_qualities": 1
+         },
+         {
+          "id": "2749223859827045299_1569463466",
+          "pk": "2749223859827045299",
+          "media_type": 1,
+          "original_height": 1080,
+          "original_width": 1080,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         }
+        ],
+        "accessibility_caption": "Photo by Eliezer S Pratama on January 11, 2022.",
+        "like_count": 32,
+        "comment_count": 3,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3699004253412189407",
+        "id": "3699004253412189407_1531928231",
+        "code": "DNVgMUzSuTf",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1755175989,
+        "caption": {
+         "text": "\"From hero… to Jedi hunter.\" \n\nCommander Cody, Obi-Wan’s most trusted soldier.\nA brilliant tactician. A fearless leader.\nThen came Order 66.\nOne command, and loyalty became tragedy.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n#StarWars #CommanderCody #Order66 #CloneWars #Starwarshelmet #CommanderCodyHelmet #jualstarwars #starwarsindo #starwarsID #Clonetrooper #Clonetrooperhelmet"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 86,
+        "comment_count": 2,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "1507248076992348381",
+        "id": "1507248076992348381_280576865",
+        "code": "BTq0iPphQDd",
+        "media_type": 8,
+        "original_width": 800,
+        "original_height": 800,
+        "user": {
+         "pk": "280576865",
+         "username": "jeangirsang",
+         "id": "280576865",
+         "full_name": "Jean Augustine Girsang, S.Psi",
+         "is_verified": true,
+         "is_private": false
+        },
+        "taken_at": 1493897994,
+        "caption": {
+         "text": "✨✨✨4 MEI ✨✨✨\n⭐️⭐️⭐️STAR WARS day! ⭐️⭐️⭐️\n🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟\nMay the fourth be with us!!!\n🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟🌟\n⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️⭐️ Ini sedikit banget dari koleksi daddy @arkietumbelaka, dia luarbiasa banget deh koleksi star warsnya 😅, palingan bentar lagi bisa sedih kalau dimainin baby k yang mau manjat2 buat ambil koleksinya 😂😂😂 siap2 jadi mainan baby k. 😅😅\n.\n.\n.\n.\n#keiratumbelaka #starwars #starwarsday #starwarsbaby #4thmay2017 #stormtrooper #darthvader #babystarwars #starwarsindonesia #starwarsindo #babyindonesia #babygirlindonesia #bayilucu #endorsement #endorse #endorsebayi #freeendorsebaby #freeendorsment #endorsebayiindonesia #endorseanak"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": 8,
+        "carousel_media": [
+         {
+          "id": "1507247752495834886_280576865",
+          "pk": "1507247752495834886",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507247795512789035_280576865",
+          "pk": "1507247795512789035",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507247782040685835_280576865",
+          "pk": "1507247782040685835",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507247894129086612_280576865",
+          "pk": "1507247894129086612",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507248026996260180_280576865",
+          "pk": "1507248026996260180",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507248033161962448_280576865",
+          "pk": "1507248033161962448",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507248009724294952_280576865",
+          "pk": "1507248009724294952",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "1507248068461215845_280576865",
+          "pk": "1507248068461215845",
+          "media_type": 1,
+          "original_height": 800,
+          "original_width": 800,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         }
+        ],
+        "accessibility_caption": "Photo shared by Jean Augustine Girsang, S.Psi on May 04, 2017 tagging @starwars, @starwarsmovies, and @starwarslife.",
+        "like_count": 209,
+        "comment_count": 7,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3908177376110285158",
+        "id": "3908177376110285158_70913925863",
+        "code": "DY8op3-RZFm",
+        "media_type": 1,
+        "original_width": 832,
+        "original_height": 832,
+        "user": {
+         "pk": "70913925863",
+         "username": "abprojects_toys",
+         "id": "70913925863",
+         "full_name": "Ab toysProject",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1780111245,
+        "caption": {
+         "text": "#starwars #startroopers #starwarsindo \n📸 : @abi_d_in"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": "Photo shared by Ab toysProject on May 29, 2026 tagging @abi_d_in.",
+        "like_count": 0,
+        "comment_count": 0,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3743894138845842010",
+        "id": "3743894138845842010_1531928231",
+        "code": "DP0--Iekspa",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1760527112,
+        "caption": {
+         "text": "From the ashes of the Empire rises the Sith Trooper, an elite warrior wrapped in the color of pure rage. 🔥\nThat deep crimson armor, gleaming like blood under the stars.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n#starwars #starwarshelmet #sithtrooper #sithtrooperhelmet #firstorder #darkside #starwarscollectibles #starwarscollection #starwarsfans #jualstarwars #starwarsindonesia #starwarsindo #starwarsID"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 80,
+        "comment_count": 10,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "954250100052381960",
+        "id": "954250100052381960_370050051",
+        "code": "0-LWkAgNEI",
+        "media_type": 1,
+        "original_width": 640,
+        "original_height": 640,
+        "user": {
+         "pk": "370050051",
+         "username": "adiiperdana",
+         "id": "370050051",
+         "full_name": "Adi Perdana~",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1427975498,
+        "caption": {
+         "text": "Star wars helmet.... #starwars #may4thbewithyou #stormtrooper #bobafett #darthvader #starwarsindo #tbt #lastyear"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": "Photo by Adi Perdana~ on April 02, 2015.",
+        "like_count": 20,
+        "comment_count": 2,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3909715253776800921",
+        "id": "3909715253776800921_1531928231",
+        "code": "DZCGU8KStyZ",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1780294720,
+        "caption": {
+         "text": "Dibalik dar der dornya produksi we keep running smoothly 😎\n\n#starwars #starwarshelmet #starwarsindo"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 833,
+        "comment_count": 11,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3867768740134442159",
+        "id": "3867768740134442159_1531928231",
+        "code": "DWtEy1FEtSv",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1775294357,
+        "caption": {
+         "text": "Raw ambience 😌\n\n#starwars #starwarshelmet #starwarsindo"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 330,
+        "comment_count": 1,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3890124610999050497",
+        "id": "3890124610999050497_348632344",
+        "code": "DX8f7kSmmEB",
+        "media_type": 8,
+        "original_width": 1440,
+        "original_height": 1920,
+        "user": {
+         "pk": "348632344",
+         "username": "toyskingdom",
+         "id": "348632344",
+         "full_name": "Toys Kingdom",
+         "is_verified": true,
+         "is_private": false
+        },
+        "taken_at": 1777959021,
+        "caption": {
+         "text": "Bikin meja kerja atau sudut kamarmu makin berkarakter dengan Minix 12cm Series. Mulai dari semangat Luffy, ketangguhan Stormtrooper, hingga kekuatan Superman, semuanya hadir dengan kualitas premium dan desain yang stylized.⁣\n⁣\nTag temanmu yang harus punya koleksi ini! 👇⁣\n⁣\n#MinixFigures #LuffyOnePiece #StarWarsFans #SupermanDC #MainanKeren #PajanganEstetik #KoleksiFigur #AnimeFigure #StarWarsIndo"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": 4,
+        "carousel_media": [
+         {
+          "id": "3890124531458257002_348632344",
+          "pk": "3890124531458257002",
+          "media_type": 1,
+          "original_height": 1920,
+          "original_width": 1440,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "3890124529235270464_348632344",
+          "pk": "3890124529235270464",
+          "media_type": 1,
+          "original_height": 1920,
+          "original_width": 1440,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "3890124527112955986_348632344",
+          "pk": "3890124527112955986",
+          "media_type": 1,
+          "original_height": 1920,
+          "original_width": 1440,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         },
+         {
+          "id": "3890124529134976471_348632344",
+          "pk": "3890124529134976471",
+          "media_type": 1,
+          "original_height": 1920,
+          "original_width": 1440,
+          "is_dash_eligible": null,
+          "number_of_qualities": null
+         }
+        ],
+        "accessibility_caption": "Photo by Toys Kingdom on May 04, 2026.",
+        "like_count": 70,
+        "comment_count": 15,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3761124133016077963",
+        "id": "3761124133016077963_1531928231",
+        "code": "DQyMnjAkoaL",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1762581220,
+        "caption": {
+         "text": "Before the Empire, before the darkness, there were the clones, bound by brotherhood and purpose.\nNow, you can wear their legacy.\nThis Clone Trooper helmet is your tribute to every battle fought and every brother lost.\nHonor the Republic. Live the legend 🔥\n.\n.\n.\n.\n.\n.\n.\n#starwars #starwarshelmet #clonetrooper #clonetrooperhelmet #starwarsrepublic #starwarsfans #starwarsprops #jualstarwars #starwarsindo #starwarsid"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 93,
+        "comment_count": 1,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "1115635195381506196",
+        "id": "1115635195381506196_9402263",
+        "code": "97iEyfo2CU",
+        "media_type": 1,
+        "original_width": 1080,
+        "original_height": 1080,
+        "user": {
+         "pk": "9402263",
+         "username": "shara44",
+         "id": "9402263",
+         "full_name": "shara sulthana 🌟",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1447214100,
+        "caption": {
+         "text": "Star Wars Kuningan city 🙆🏻 #kuningancity #starwars #starwarsindo #scifiworld #scifiworldweekend #sww2015 #instagram #shara44 #latepost"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": "Photo shared by shara sulthana 🌟 on November 10, 2015 tagging @mallkuningancity, @bonifaisal, and @robiatinadawiyah.",
+        "like_count": 69,
+        "comment_count": 6,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3727988342584934021",
+        "id": "3727988342584934021_1531928231",
+        "code": "DO8eaVWkn6F",
+        "media_type": 2,
+        "original_width": 360,
+        "original_height": 640,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1758631002,
+        "caption": {
+         "text": "Greatness is not built overnight. It’s carved through moments of struggle, long hours of hard work, and the courage to face challenges head on.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n.\n#starwars #starwarshelmet #starwarsfans #starwarsprops #starwarsid #starwarsindo #starwarsindonesia ##jualstarwars #starwarscollectibles"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 1,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 183,
+        "comment_count": 0,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3733084399295698566",
+        "id": "3733084399295698566_1531928231",
+        "code": "DPOlHuAkpaG",
+        "media_type": 2,
+        "original_width": 360,
+        "original_height": 640,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1759238568,
+        "caption": {
+         "text": "They descend from the clouds with unrelenting firepower, striking fear into the Resistance with every aerial assault.\n\nOnly the First Order Jet Troopers dares to control the battlefield from every angle.\n✨ Are you ready to take flight with them?\n.\n.\n.\n.\n.\n.\n.\n.\n#StarWars #FirstOrder #JetTrooper #GalacticEmpire #TheRiseOfSkywalker #StarWarsFans #StarWarsCollection #starwarshelmet #jettrooperhelmet #jualstarwars #starwarsid #starwarsindo"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 1,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 42,
+        "comment_count": 1,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "1492469288764799500",
+        "id": "1492469288764799500_2989311570",
+        "code": "BS2UOkjAXoM",
+        "media_type": 1,
+        "original_width": 841,
+        "original_height": 640,
+        "user": {
+         "pk": "2989311570",
+         "username": "faried59",
+         "id": "2989311570",
+         "full_name": "M Faried Yunus",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1492136225,
+        "caption": {
+         "text": "Once you start down the dark path, forever will it dominate your destiny\n#starwars #starwarsindo #darthvader #starwarsart #starwarspictures"
+        },
+        "is_dash_eligible": null,
+        "number_of_qualities": null,
+        "has_audio": null,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": "Photo by M Faried Yunus on April 13, 2017.",
+        "like_count": 252,
+        "comment_count": 0,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": null
+    },
+    {
+     "node": {
+      "__typename": "XDTTopSerpMediaGridUnit",
+      "rank_token": "23f5c06e-8892-4dee-98e1-a064d61fcba7",
+      "items": [
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3984335523837367438",
+        "id": "3984335523837367438_1531928231",
+        "code": "DdLNAyMS9SO",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1789190063,
+        "caption": {
+         "text": "May the Force Rock!! 🤘🏻\n\n#starwarshelmet #starwarsindo #starwarsindonesia"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 393,
+        "comment_count": 6,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3693090013786459459",
+        "id": "3693090013786459459_1531928231",
+        "code": "DNAfcz7SM1D",
+        "media_type": 2,
+        "original_width": 360,
+        "original_height": 640,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1754470941,
+        "caption": {
+         "text": "Made with passion, built with patience 🔥\nEvery detail, every hour, all for the ultimate Star Wars fans satisfaction.\n.\n.\n.\n.\n.\n.\n#starwars #starwarsprops #starwarshelmet #starwarsindo #starwarsid #jualstarwars #workshop"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 1,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 115,
+        "comment_count": 1,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       },
+       {
+        "__typename": "XDTMediaDict",
+        "pk": "3690234683314422709",
+        "id": "3690234683314422709_1531928231",
+        "code": "DM2WOSMyEO1",
+        "media_type": 2,
+        "original_width": 720,
+        "original_height": 1280,
+        "user": {
+         "pk": "1531928231",
+         "username": "catacomb.id",
+         "id": "1531928231",
+         "full_name": "CATACOMB WORKSHOP",
+         "is_verified": false,
+         "is_private": false
+        },
+        "taken_at": 1754130531,
+        "caption": {
+         "text": "⚡️Wear her legacy. Live her fight. Be the spark.⚡️\nFrom graffiti covered armor to high-powered blasters, Sabine Wren turns every battlefield into a masterpiece!\n.\n.\n.\n.\n.\n.\n.\n.\n#SabineWren #StarWars #Mandalorian #Rebels #starwarsrebel #StarWarsCollection #starwarshelmet #starwarsindo #starwarsID #jualstarwars #helmstarwars"
+        },
+        "is_dash_eligible": 1,
+        "number_of_qualities": 2,
+        "has_audio": true,
+        "carousel_media_count": null,
+        "carousel_media": null,
+        "accessibility_caption": null,
+        "like_count": 35,
+        "comment_count": 0,
+        "view_count": null,
+        "comments_disabled": null,
+        "like_and_view_counts_disabled": false
+       }
+      ]
+     },
+     "cursor": "eJwBLQHS/hsBXAAa9hy+surx4PemrTTU9Mak59mrw226u5XJ6ITDxmjimJax3N2ykmmmi/Gq/uTlzE3kk5+4qtj5yiSIovjQhMeAnmnY3LXYuaKap0y+k9e0prHA1Wa6g6iY/Yjp6inMxazkv6fRvGy0qZbpw/j99GeQxIaIoNqWvhqy8tak4dOMwmze0pbRqMuJrWuChNOpou6//GuWmpSJmJ6Zsmiogpv6k5PE+x6K+pPpqum8vGeM2pSJ8J7KzmeY6IuwpLqotimc0t7EkYOay26Gtca0n/O+wGbqjsLMkbmstmbq0fXaz+TlzE3ukLmIm6Kap0yMnKnAi/bo6inUwdHZ0em//GsYJDIzZjVjMDZlLTg4OTItNGRlZS05OGUxLWEwNjRkNjFmY2JhNwAUAACtEblZ"
+    }
+   ],
+   "page_info": {
+    "has_next_page": true,
+    "end_cursor": "eJwBLQHS/hsBXAAa9hy+surx4PemrTTU9Mak59mrw226u5XJ6ITDxmjimJax3N2ykmmmi/Gq/uTlzE3kk5+4qtj5yiSIovjQhMeAnmnY3LXYuaKap0y+k9e0prHA1Wa6g6iY/Yjp6inMxazkv6fRvGy0qZbpw/j99GeQxIaIoNqWvhqy8tak4dOMwmze0pbRqMuJrWuChNOpou6//GuWmpSJmJ6Zsmiogpv6k5PE+x6K+pPpqum8vGeM2pSJ8J7KzmeY6IuwpLqotimc0t7EkYOay26Gtca0n/O+wGbqjsLMkbmstmbq0fXaz+TlzE3ukLmIm6Kap0yMnKnAi/bo6inUwdHZ0em//GsYJDIzZjVjMDZlLTg4OTItNGRlZS05OGUxLWEwNjRkNjFmY2JhNwAUAACtEblZ"
+   }
+  }
+ },
+ "extensions": {
+  "server_metadata": {
+   "request_start_time_ms": 1796279063406,
+   "time_at_flush_ms": 1796279064480
+  },
+  "is_final": true
+ }
+}

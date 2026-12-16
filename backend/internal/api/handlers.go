@@ -40,6 +40,7 @@ type Handler struct {
 	nowFn             func() time.Time
 	tikTokPaceMu      sync.Mutex
 	lastTikTokReqAt   time.Time
+	instagram         *InstagramRuns
 }
 
 func NewHandler(repo *store.Repository, runner *service.Runner) *Handler {
@@ -298,12 +299,12 @@ func (h *Handler) CreateRun(w http.ResponseWriter, r *http.Request) {
 	} else {
 		var enabledMeta []domain.Platform
 		for _, p := range h.enabledPlatforms {
-			if p != domain.PlatformTikTok {
+			if p != domain.PlatformTikTok && p != domain.PlatformInstagram {
 				enabledMeta = append(enabledMeta, p)
 			}
 		}
 		if len(enabledMeta) == 0 {
-			writeError(w, http.StatusForbidden, "Platform Instagram dan Facebook belum tersedia.")
+			writeError(w, http.StatusForbidden, "Platform Facebook belum tersedia.")
 			return
 		}
 		opts.Platforms = enabledMeta
