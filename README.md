@@ -46,8 +46,8 @@ cp .env.example .env
 | `FRONTEND_ORIGIN` | `http://localhost:5173` | Allowed CORS origin during separate frontend development. |
 | `APIFY_FB_HASHTAG_ACTOR` | `apify/facebook-hashtag-scraper` | Override for the Facebook hashtag scraper actor ID. |
 | `APIFY_FB_REELS_ACTOR` | `apify/facebook-reels-scraper` | Override for the optional Facebook Reels views enricher actor ID. |
-| `IG_SESSION_COOKIE` | _(empty)_ | Session cookie from a dedicated Instagram test account. Contains `sessionid`, `csrftoken`, and `ds_user_id`. Store it in the gitignored `.env`. |
-| `IG_USERNAME`, `IG_PASSWORD` | _(empty)_ | Optional credentials for the dedicated account. Set both to enable automatic sign-in. A valid session cookie alone also works. |
+| `IG_SESSION_COOKIE` | _(empty)_ | The whole Cookie header of the dedicated Instagram dummy account (never a personal one), copied from a browser signed in as it. Must carry `sessionid`, `csrftoken`, and `ds_user_id`. Store it in the gitignored `.env` and never paste it into a chat, an issue, or a file in the repo. When Instagram sends a newer cookie, the app keeps it in `instagram-session` next to `DB_PATH` and uses it until you paste a different one here. |
+| `IG_USERNAME`, `IG_PASSWORD` | _(empty)_ | Optional: the dummy account's username and password, so the app can sign in by itself when the session expires. Set both or neither. A valid session cookie alone also works. |
 | `IG_MAX_REQUESTS_PER_DAY` | `1000` | Overrides the daily request budget in `config/instagram.json`. |
 | `IG_UNLIMITED` | `limits.unlimited` in `config/instagram.json` | Optional override. The checked-in value is `true`, which removes the page, owner, and request caps. |
 | `IG_CONCURRENCY` | `pacing.concurrency` in `config/instagram.json` (`3`) | Optional override, `1` to `5`: how many owners' Reels tabs are read at once. Set `1` if Instagram starts answering `429` or asks for a checkpoint. |
