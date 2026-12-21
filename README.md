@@ -114,14 +114,9 @@ make fetch HASHTAG=gta LIMIT=50
 
 # Enrich Facebook videos with hidden feed view counts
 make fetch HASHTAG=gta LIMIT=50 ENRICH_FB=1
-
-# Print summary & top 10 videos from SQLite
-make report HASHTAG=gta
-
-# Export CSV (Excel UTF-8 BOM) or JSON
-make export HASHTAG=gta FORMAT=csv
-make export HASHTAG=gta FORMAT=json
 ```
+
+To download a hashtag's videos as CSV (Excel UTF-8 BOM) or JSON, use the CSV and JSON buttons in the dashboard, or `GET /api/hashtags/{tag}/export?format=csv&platform=instagram` (`platform` is `instagram`, `facebook`, or `tiktok`).
 
 To start an Instagram run, select **Instagram** in the dashboard or send `POST /api/instagram/runs` with a JSON body such as `{"hashtag":"gta"}`. The response contains the run ID. Read the run at `GET /api/instagram/runs/{id}` and its hashtag history at `GET /api/instagram/hashtags/{tag}/history`.
 

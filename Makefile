@@ -1,10 +1,8 @@
-.PHONY: dev dev-backend dev-frontend build test vet fetch report export clean ig-probe ig-probe-check ig-probe-session ig-probe-detail
+.PHONY: dev dev-backend dev-frontend build test vet fetch clean ig-probe ig-probe-check ig-probe-session ig-probe-detail
 
 HASHTAG ?= gta
 PLATFORMS ?= fb
 LIMIT ?= 50
-FORMAT ?= csv
-OUT ?= ./exports
 MOCK_FLAG := $(if $(filter 1 true,$(MOCK)),--mock,)
 ENRICH_FLAG := $(if $(filter 1 true,$(ENRICH_FB)),--enrich-fb,)
 
@@ -31,12 +29,6 @@ vet:
 
 fetch:
 	cd backend && go run ./cmd/meta-views fetch --hashtag "$(HASHTAG)" --platforms "$(PLATFORMS)" --limit $(LIMIT) $(MOCK_FLAG) $(ENRICH_FLAG)
-
-report:
-	cd backend && go run ./cmd/meta-views report --hashtag "$(HASHTAG)"
-
-export:
-	cd backend && go run ./cmd/meta-views export --hashtag "$(HASHTAG)" --format "$(FORMAT)" --out "../$(OUT)"
 
 clean:
 	rm -rf bin backend/meta-views frontend/dist

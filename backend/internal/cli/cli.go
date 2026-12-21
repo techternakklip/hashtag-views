@@ -9,9 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -21,7 +19,6 @@ import (
 	"meta-hashtag-views/internal/apify"
 	"meta-hashtag-views/internal/config"
 	"meta-hashtag-views/internal/domain"
-	"meta-hashtag-views/internal/exporter"
 	"meta-hashtag-views/internal/parser"
 	"meta-hashtag-views/internal/service"
 	"meta-hashtag-views/internal/store"
@@ -61,10 +58,6 @@ func Run(args []string, stdout, stderr io.Writer) error {
 		return runServe(cfg, repo, runner, rest, stdout, stderr)
 	case "fetch":
 		return runFetch(runner, rest, stdout, stderr)
-	case "report":
-		return runReport(repo, rest, stdout, stderr)
-	case "export":
-		return runExport(repo, rest, stdout, stderr)
 	case "ig-probe":
 		return runIGProbe(cfg, repo, rest, stdout, stderr)
 	default:
@@ -133,6 +126,8 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 
 	select {
 	case err := <-errCh:
+		stop()
+		<-igDone
 		return err
 	case <-ctx.Done():
 		logger.Info("shutting down HTTP server")
@@ -188,92 +183,6 @@ func runFetch(runner *service.Runner, args []string, stdout, stderr io.Writer) e
 		fmt.Fprintf(stdout, "Catatan / Peringatan: %s\n", rec.ErrorMessage)
 	}
 	printSummary(stdout, summary)
-	return nil
-}
-
-func runReport(repo *store.Repository, args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("report", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	hashtag := fs.String("hashtag", "", "Hashtag yang ingin dilaporkan")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	tag, err := parser.NormalizeHashtag(*hashtag)
-	if err != nil {
-		return err
-	}
-
-	summary, err := repo.GetHashtagSummary(context.Background(), tag)
-	if err != nil {
-		return err
-	}
-	printSummary(stdout, summary)
-
-	videos, err := repo.ListHashtagVideos(context.Background(), tag, domain.VideoQueryOptions{
-		Sort:  "views_desc",
-		Limit: 10,
-	})
-	if err != nil {
-		return err
-	}
-	printTopVideos(stdout, videos)
-	return nil
-}
-
-func runExport(repo *store.Repository, args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("export", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	hashtag := fs.String("hashtag", "", "Hashtag target export")
-	format := fs.String("format", "csv", "Format export: csv atau json")
-	outDir := fs.String("out", "./exports", "Direktori output file")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	tag, err := parser.NormalizeHashtag(*hashtag)
-	if err != nil {
-		return err
-	}
-
-	fmtNorm := strings.ToLower(strings.TrimSpace(*format))
-	if fmtNorm != "csv" && fmtNorm != "json" {
-		return fmt.Errorf("format tidak valid: %q (gunakan csv atau json)", *format)
-	}
-
-	ctx := context.Background()
-	videos, err := repo.ListHashtagVideos(ctx, tag, domain.VideoQueryOptions{
-		Sort:  "views_desc",
-		Limit: 2000,
-	})
-	if err != nil {
-		return err
-	}
-
-	var payload []byte
-	if fmtNorm == "csv" {
-		payload, err = exporter.ToCSV(videos)
-	} else {
-		summary, sErr := repo.GetHashtagSummary(ctx, tag)
-		if sErr != nil {
-			return sErr
-		}
-		payload, err = exporter.ToJSONReport(summary, videos)
-	}
-	if err != nil {
-		return err
-	}
-
-	if err := os.MkdirAll(*outDir, 0o755); err != nil {
-		return err
-	}
-	fileName := fmt.Sprintf("hashtag-%s-views.%s", tag, fmtNorm)
-	targetPath := filepath.Join(*outDir, fileName)
-	if err := os.WriteFile(targetPath, payload, 0o644); err != nil {
-		return err
-	}
-
-	fmt.Fprintf(stdout, "Export berhasil (%d video): %s\n", len(videos), targetPath)
 	return nil
 }
 

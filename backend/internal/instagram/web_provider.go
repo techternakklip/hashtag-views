@@ -104,11 +104,7 @@ func jazoest(fbDtsg string) string {
 }
 
 func cookieValue(raw, name string) string {
-	cookies, err := http.ParseCookie(raw)
-	if err != nil {
-		return ""
-	}
-	return cookieIn(cookies, name)
+	return cookieIn(parseCookieHeader(raw), name)
 }
 
 func cookieIn(cookies []*http.Cookie, name string) string {
@@ -247,7 +243,7 @@ func (c *WebClient) KeepUnrecognized(fn func(endpoint Endpoint, status int, body
 }
 
 func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClient {
-	session, _ := http.ParseCookie(cookie.raw())
+	session := parseCookieHeader(cookie.raw())
 	return &WebClient{
 		cfg:     cfg,
 		session: session,
@@ -538,7 +534,7 @@ func (c *WebClient) send(req *http.Request) (int, string, []*http.Cookie, []byte
 	if err != nil {
 		return resp.StatusCode, "", nil, nil, errors.New("reading the response failed")
 	}
-	return resp.StatusCode, resp.Header.Get("Location"), resp.Cookies(), body, nil
+	return resp.StatusCode, resp.Header.Get("Location"), parseSetCookies(resp.Header.Values("Set-Cookie")), body, nil
 }
 
 func (c *WebClient) record(ctx context.Context, r RequestRecord) error {

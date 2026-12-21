@@ -3,16 +3,14 @@ package cli
 import (
 	"bytes"
 	"net"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestCLIFetchReportAndExportWorkflow(t *testing.T) {
+func TestCLIFetchWorkflow(t *testing.T) {
 	tmp := t.TempDir()
 	dbPath := filepath.Join(tmp, "cli.db")
-	exportDir := filepath.Join(tmp, "exports")
 	t.Setenv("DB_PATH", dbPath)
 
 	var stdout, stderr bytes.Buffer
@@ -30,24 +28,6 @@ func TestCLIFetchReportAndExportWorkflow(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "Delta vs Run Lalu : +654.090 views (+2 video baru)") {
 		t.Fatalf("expected formatted delta in run 2 output, got: %s", stdout.String())
-	}
-
-	stdout.Reset()
-	if err := Run([]string{"report", "--hashtag", "gta"}, &stdout, &stderr); err != nil {
-		t.Fatalf("report failed: %v", err)
-	}
-	if !strings.Contains(stdout.String(), "Top 10 Video berdasarkan Views:") {
-		t.Fatalf("expected top 10 table in report, got: %s", stdout.String())
-	}
-
-	stdout.Reset()
-	if err := Run([]string{"export", "--hashtag", "gta", "--format", "csv", "--out", exportDir}, &stdout, &stderr); err != nil {
-		t.Fatalf("export csv failed: %v", err)
-	}
-	csvFile := filepath.Join(exportDir, "hashtag-gta-views.csv")
-	info, err := os.Stat(csvFile)
-	if err != nil || info.Size() == 0 {
-		t.Fatalf("expected non-empty CSV file at %s, err=%v", csvFile, err)
 	}
 }
 

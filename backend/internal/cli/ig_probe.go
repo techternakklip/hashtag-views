@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -31,10 +32,13 @@ var igShortcodePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 type igPrintingLog struct {
 	*service.IGRequestLog
 	out io.Writer
+	mu  sync.Mutex
 	n   int
 }
 
 func (l *igPrintingLog) Record(ctx context.Context, r instagram.RequestRecord) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.n++
 	status := "-"
 	if r.Status != 0 {
