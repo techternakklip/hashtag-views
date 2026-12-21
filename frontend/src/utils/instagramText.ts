@@ -25,10 +25,6 @@ export const IG_STOP_REASONS: Record<IGStopReason, { reason: string; next: strin
     reason: 'Run dihentikan.',
     next: 'Reel yang sudah dibaca tersimpan dan masuk ke total hashtag. Mulai lagi kapan saja.',
   },
-  cooldown: {
-    reason: 'Run tidak dijalankan karena Instagram sedang dalam masa jeda.',
-    next: 'Mulai lagi kapan saja.',
-  },
 };
 
 export const IG_RUN_STATUS_LABELS: Record<IGRunStatus, string> = {

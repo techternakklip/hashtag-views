@@ -324,6 +324,7 @@ export function useHashtagTracker() {
         setActiveRun(rec);
         if (opts.mode === 'live') {
           void refreshRateLimits().catch((syncErr: unknown) => {
+            if (activePlatformRef.current !== targetPlatform) return;
             setErrorMsg(
               syncErr instanceof Error ? syncErr.message : 'Gagal memperbarui status kuota',
             );
@@ -336,6 +337,8 @@ export function useHashtagTracker() {
           setRateLimits((prev) => ({ ...prev, [err.rateLimit!.platform]: err.rateLimit! }));
           setNowMs(Date.now());
         }
+        // The person may have moved to another platform while the start was in flight.
+        if (activePlatformRef.current !== targetPlatform) return;
         setErrorMsg(err instanceof Error ? err.message : 'Gagal memulai pencarian');
       }
     },

@@ -33,21 +33,21 @@ fetch:
 clean:
 	rm -rf bin backend/meta-views frontend/dist
 
-# Instagram, read by our own engine (session cookie of the dummy account). One request at a time, paced.
+# Instagram, read by our own engine (session cookie of the dummy account). Search pages one at a time, then 3 owners at once.
 # Check the config and the cookie, print the requests a probe would send. Sends nothing.
 ig-probe-check:
-	cd backend && go run ./cmd/meta-views ig-probe -check $(if $(tag),-tag=$(tag))
+	cd backend && go run ./cmd/meta-views ig-probe -check $(if $(tag),-tag='$(tag)')
 
 # Two requests: read the page tokens with the session, then one search.
 ig-probe-session:
-	cd backend && go run ./cmd/meta-views ig-probe -session $(if $(tag),-tag=$(tag)) $(if $(keep),-keep)
+	cd backend && go run ./cmd/meta-views ig-probe -session $(if $(tag),-tag='$(tag)') $(if $(filter 1 true,$(keep)),-keep)
 
-# One search-mode run against real Instagram, in the terminal. keep=1 keeps the answers in data/probe-responses/.
+# One search-mode run against real Instagram, in the terminal. keep=1 (or keep=true) keeps the answers in data/probe-responses/.
 ig-probe:
 	@test -n "$(tag)" || (echo "usage: make ig-probe tag=starwarsindo" && exit 1)
-	cd backend && go run ./cmd/meta-views ig-probe -tag=$(tag) $(if $(keep),-keep)
+	cd backend && go run ./cmd/meta-views ig-probe -tag='$(tag)' $(if $(filter 1 true,$(keep)),-keep)
 
 # One post-detail request for one Reel (the engine does not use it).
 ig-probe-detail:
 	@test -n "$(code)" || (echo "usage: make ig-probe-detail code=DgYIAlyBaZ5" && exit 1)
-	cd backend && go run ./cmd/meta-views ig-probe -detail=$(code) $(if $(keep),-keep)
+	cd backend && go run ./cmd/meta-views ig-probe -detail='$(code)' $(if $(filter 1 true,$(keep)),-keep)

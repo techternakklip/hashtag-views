@@ -358,6 +358,24 @@ describe('Instagram in the dashboard', () => {
     expect(screen.getByRole('heading', { name: 'Riwayat pengecekan #starwars' })).toBeTruthy();
     expect(fetch.mock.calls.filter(([path]) => path === '/api/hashtags?platform=tiktok')).toHaveLength(1);
   });
+
+  it('does not show a Facebook start error after moving to Instagram', async () => {
+    let finishFacebook: (response: Response) => void = () => {};
+    mockServer((path) => {
+      if (path === '/api/runs') {
+        return new Promise<Response>((resolve) => { finishFacebook = resolve; });
+      }
+      if (path === '/api/hashtags?platform=instagram') return json({ hashtags: [{ hashtag: tag }] });
+    }, ['facebook', 'instagram']);
+
+    render(<App />);
+    await submit('Facebook');
+    fireEvent.click(screen.getByRole('tab', { name: /Instagram/ }));
+    expect(await screen.findByRole('heading', { name: 'Riwayat pengecekan #starwars' })).toBeTruthy();
+    await act(async () => finishFacebook(json({ error: 'Facebook response' }, 503)));
+    expect(screen.queryByText('Facebook response')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Riwayat pengecekan #starwars' })).toBeTruthy();
+  });
 });
 
 describe('Instagram run polling and start errors', () => {

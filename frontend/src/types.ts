@@ -19,7 +19,8 @@ export interface RateLimitStatus {
 
 export interface RateLimitsResponse {
   serverTime: string;
-  limits: Record<Platform, RateLimitStatus>;
+  // Instagram has no Apify quota, so the server leaves it out.
+  limits: Partial<Record<Platform, RateLimitStatus>>;
 }
 
 export interface HealthResponse {
@@ -30,7 +31,7 @@ export interface HealthResponse {
   metricFocus: string;
   databaseEngine: string;
   serverTime?: string;
-  rateLimits?: Record<Platform, RateLimitStatus>;
+  rateLimits?: Partial<Record<Platform, RateLimitStatus>>;
 }
 
 export interface RunOptions {
@@ -129,8 +130,7 @@ export type IGStopReason =
   | 'rate_limited'
   | 'unrecognized_response'
   | 'unreachable'
-  | 'cancelled'
-  | 'cooldown';
+  | 'cancelled';
 
 export interface IGRun {
   id: number;

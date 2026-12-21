@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS ig_request_log (
 
 CREATE INDEX IF NOT EXISTS idx_ig_request_log_created_at ON ig_request_log (created_at);
 
--- One row per run a person starts. One worker runs queued runs one at a time, oldest first.
+-- One row per run a person starts. Up to 3 runs go at once; the rest wait, oldest first.
 -- status: queued, running, succeeded, stopped, failed.
 CREATE TABLE IF NOT EXISTS ig_run (
 	id                INTEGER PRIMARY KEY,

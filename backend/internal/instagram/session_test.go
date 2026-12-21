@@ -95,3 +95,27 @@ func TestASavedSessionIsUsedOnlyUntilTheCopiedCookieChanges(t *testing.T) {
 		t.Error("the first line names the copied cookie by its fingerprint only, never by its value")
 	}
 }
+
+func TestASavedSessionWithWindowsLineEndingsIsStillReadBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "instagram-session")
+	copied, err := NewSessionCookie(testCookie)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteSessionFile(path, copied, copied); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	crlf := strings.ReplaceAll(string(raw), "\n", "\r\n") + "\r\n"
+	if err := os.WriteFile(path, []byte(crlf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	back, found, err := ReadSessionFile(path, copied)
+	if err != nil || !found || back.raw() != copied.raw() {
+		t.Errorf("found %v, err %v, same cookie %v: want the saved session read back", found, err, found && back.raw() == copied.raw())
+	}
+}

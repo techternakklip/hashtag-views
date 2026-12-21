@@ -23,7 +23,8 @@ func ReadSessionFile(path string, copied SessionCookie) (SessionCookie, bool, er
 	}
 	origin, cookie := "", string(raw)
 	if first, rest, ok := strings.Cut(cookie, "\n"); ok && strings.HasPrefix(first, sessionOriginPrefix) {
-		origin, cookie = strings.TrimPrefix(first, sessionOriginPrefix), rest
+		// A file edited on Windows can end its lines with \r\n.
+		origin, cookie = strings.TrimSpace(strings.TrimPrefix(first, sessionOriginPrefix)), rest
 	}
 	if copied.value != nil && origin != fingerprint(copied) {
 		return SessionCookie{}, false, nil

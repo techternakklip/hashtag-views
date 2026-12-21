@@ -81,7 +81,8 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 
 	handler := api.NewHandler(repo, runner).
 		WithEnabledPlatforms(cfg.EnabledPlatforms).
-		WithAllowMockMode(cfg.AllowMockMode)
+		WithAllowMockMode(cfg.AllowMockMode).
+		WithLogger(logger)
 	noRunner := make(chan struct{})
 	close(noRunner)
 	var igDone <-chan struct{} = noRunner
