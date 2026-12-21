@@ -137,7 +137,7 @@ func GetIGRun(ctx context.Context, repo *store.Repository, id int64) (IGRunDetai
 		if err != nil {
 			return IGRunDetail{}, igInternal("snapshots of ig run", err)
 		}
-		total, err := IGHashtagTotalAt(ctx, repo, row.Hashtag, row.FinishedAt, id)
+		total, err := IGHashtagTotalAt(ctx, repo, row.Hashtag, row.FinishedAt, id, id)
 		if err != nil {
 			return IGRunDetail{}, err
 		}

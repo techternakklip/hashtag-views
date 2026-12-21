@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"strconv"
 )
 
@@ -54,7 +55,7 @@ func (r *Repository) IGSnapshotsOfRun(ctx context.Context, runID int64) ([]IGSna
 }
 
 func (r *Repository) IGSnapshotsOfHashtag(ctx context.Context, hashtag string) ([]IGSnapshotRow, error) {
-	return r.queryIGSnapshots(ctx, `SELECT `+igSnapshotColumns+` FROM ig_reel_snapshot WHERE hashtag = ? ORDER BY created_at, id`, hashtag)
+	return r.queryIGSnapshots(ctx, `SELECT `+igSnapshotColumns+` FROM ig_reel_snapshot WHERE hashtag = ? ORDER BY run_id, id`, hashtag)
 }
 
 func (r *Repository) queryIGSnapshots(ctx context.Context, query string, args ...any) ([]IGSnapshotRow, error) {
@@ -74,27 +75,29 @@ func (r *Repository) queryIGSnapshots(ctx context.Context, query string, args ..
 	return out, rows.Err()
 }
 
-func (r *Repository) IGReelStates(ctx context.Context, hashtag string, at int64) ([]IGReelState, error) {
+const IGAllRuns int64 = math.MaxInt64
+
+func (r *Repository) IGReelStates(ctx context.Context, hashtag string, upToRun int64) ([]IGReelState, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		WITH s AS (
 			SELECT *, (status = 'counted' AND play_count IS NOT NULL) AS is_counted
-			FROM ig_reel_snapshot WHERE hashtag = ? AND created_at <= ?
+			FROM ig_reel_snapshot WHERE hashtag = ? AND run_id <= ?
 		), ranked AS (
 			SELECT s.*,
-				ROW_NUMBER() OVER (PARTITION BY code ORDER BY created_at DESC, id DESC) AS newest,
-				FIRST_VALUE(run_id) OVER (PARTITION BY code ORDER BY created_at, id) AS first_run_id,
+				ROW_NUMBER() OVER (PARTITION BY code ORDER BY run_id DESC, id DESC) AS newest,
+				FIRST_VALUE(run_id) OVER (PARTITION BY code ORDER BY run_id, id) AS first_run_id,
 				MIN(created_at) OVER (PARTITION BY code) AS first_seen_at,
 				FIRST_VALUE(CASE WHEN is_counted THEN play_count END)
-					OVER (PARTITION BY code ORDER BY is_counted DESC, created_at DESC, id DESC) AS counted_views,
+					OVER (PARTITION BY code ORDER BY is_counted DESC, run_id DESC, id DESC) AS counted_views,
 				FIRST_VALUE(CASE WHEN is_counted THEN created_at END)
-					OVER (PARTITION BY code ORDER BY is_counted DESC, created_at DESC, id DESC) AS counted_at
+					OVER (PARTITION BY code ORDER BY is_counted DESC, run_id DESC, id DESC) AS counted_at
 			FROM s
 		)
 		SELECT r.run_id, r.hashtag, r.code, r.pk, r.owner_id, r.owner_username, r.caption, r.taken_at, r.play_count,
 			r.status, r.source, r.created_at, r.counted_views, r.counted_at, r.first_run_id, r.first_seen_at
 		FROM ranked r
 		WHERE r.newest = 1
-		ORDER BY r.taken_at DESC, r.code`, hashtag, at)
+		ORDER BY r.taken_at DESC, r.code`, hashtag, upToRun)
 	if err != nil {
 		return nil, fmt.Errorf("ig reel states of %s: %w", hashtag, err)
 	}

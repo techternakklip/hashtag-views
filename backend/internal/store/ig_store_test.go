@@ -51,9 +51,9 @@ func insertIGSnapshots(t *testing.T, repo *Repository, s ...IGSnapshotRow) {
 	}
 }
 
-func igStatesByCode(t *testing.T, repo *Repository, at int64) map[string]IGReelState {
+func igStatesByCode(t *testing.T, repo *Repository, upToRun int64) map[string]IGReelState {
 	t.Helper()
-	states, err := repo.IGReelStates(context.Background(), "cars", at)
+	states, err := repo.IGReelStates(context.Background(), "cars", upToRun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestIGAReelKeepsItsLastCountedViewsWhenALaterCheckFails(t *testing.T) {
 	insertIGSnapshots(t, repo, igSnapshot(first, "DgA", igViews(500), "counted", 100))
 	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", nil, "not_found", 200))
 
-	got := igStatesByCode(t, repo, 300)["DgA"]
+	got := igStatesByCode(t, repo, IGAllRuns)["DgA"]
 
 	if got.Latest.Status != "not_found" || got.CountedViews == nil || *got.CountedViews != 500 || got.CountedAt != 100 {
 		t.Errorf("state = %+v, want latest not_found with 500 counted at 100", got)
@@ -82,18 +82,36 @@ func TestIGAReelKeepsItsLastCountedViewsWhenALaterCheckFails(t *testing.T) {
 	}
 }
 
-func TestIGTheStateAtATimeIgnoresLaterSnapshots(t *testing.T) {
+func TestIGTheStateAsOfARunIgnoresLaterRunsEvenInTheSameSecond(t *testing.T) {
 	repo, _ := openIGRepo(t)
 	first := newIGRun(t, repo, "cars", 100)
 	finishIGRun(t, repo, first, 100)
-	second := newIGRun(t, repo, "cars", 200)
+	second := newIGRun(t, repo, "cars", 100)
 	insertIGSnapshots(t, repo, igSnapshot(first, "DgA", igViews(500), "counted", 100))
-	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", igViews(900), "counted", 200), igSnapshot(second, "DgB", igViews(10), "counted", 200))
+	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", igViews(900), "counted", 100), igSnapshot(second, "DgB", igViews(10), "counted", 100))
 
-	states := igStatesByCode(t, repo, 150)
+	states := igStatesByCode(t, repo, first)
 
 	if len(states) != 1 || *states["DgA"].CountedViews != 500 {
-		t.Errorf("states at 150 = %+v, want only DgA at 500", states)
+		t.Errorf("states as of the first run = %+v, want only DgA at 500", states)
+	}
+	if now := igStatesByCode(t, repo, IGAllRuns); len(now) != 2 || *now["DgA"].CountedViews != 900 {
+		t.Errorf("states now = %+v, want DgA at 900 and DgB", now)
+	}
+}
+
+func TestIGTheNewestStateFollowsTheRunOrderNotTheClock(t *testing.T) {
+	repo, _ := openIGRepo(t)
+	first := newIGRun(t, repo, "cars", 200)
+	finishIGRun(t, repo, first, 200)
+	second := newIGRun(t, repo, "cars", 150)
+	insertIGSnapshots(t, repo, igSnapshot(first, "DgA", igViews(500), "counted", 200))
+	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", igViews(900), "counted", 150))
+
+	got := igStatesByCode(t, repo, IGAllRuns)["DgA"]
+
+	if got.Latest.RunID != second || *got.CountedViews != 900 || got.FirstRunID != first {
+		t.Errorf("state = %+v, want the second run's 900 as newest though its clock went back", got)
 	}
 }
 
@@ -102,7 +120,7 @@ func TestIGANeverCountedReelHasNoCountedViews(t *testing.T) {
 	run := newIGRun(t, repo, "cars", 100)
 	insertIGSnapshots(t, repo, igSnapshot(run, "DgA", nil, "limit_reached", 100))
 
-	got := igStatesByCode(t, repo, 100)["DgA"]
+	got := igStatesByCode(t, repo, IGAllRuns)["DgA"]
 
 	if got.CountedViews != nil || got.Latest.PK != 4042015890504787577 {
 		t.Errorf("state = %+v, want no counted views and the pk read back whole", got)

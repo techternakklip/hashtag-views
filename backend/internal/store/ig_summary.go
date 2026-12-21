@@ -30,7 +30,7 @@ func (r *Repository) igSummary(ctx context.Context, hashtag string) (domain.Hash
 		RunHistory: []domain.RunRecord{},
 		Disclaimer: IGSummaryDisclaimer,
 	}
-	states, err := r.IGReelStates(ctx, hashtag, time.Now().Unix())
+	states, err := r.IGReelStates(ctx, hashtag, IGAllRuns)
 	if err != nil {
 		return summary, err
 	}
@@ -55,7 +55,7 @@ func (r *Repository) igSummary(ctx context.Context, hashtag string) (domain.Hash
 }
 
 func (r *Repository) igVideos(ctx context.Context, hashtag string, opts domain.VideoQueryOptions) ([]domain.VideoViewRow, error) {
-	states, err := r.IGReelStates(ctx, hashtag, time.Now().Unix())
+	states, err := r.IGReelStates(ctx, hashtag, IGAllRuns)
 	if err != nil {
 		return nil, err
 	}

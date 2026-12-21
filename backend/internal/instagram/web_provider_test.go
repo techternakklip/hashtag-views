@@ -969,6 +969,53 @@ func TestACookieWithoutDsUserIDIsRefusedWithoutRepeatingIt(t *testing.T) {
 	}
 }
 
+func TestSavingANewerSessionDoesNotHoldUpOtherRequests(t *testing.T) {
+	var served atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if served.Add(1) == 1 {
+			http.SetCookie(w, &http.Cookie{Name: "sessionid", Value: "1234%3Afresher-SECRET", Path: "/"})
+		}
+		serveFile(t, "search_top_serp.json")(w, r)
+	}))
+	defer server.Close()
+	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 2 })
+	saving, release := make(chan struct{}), make(chan struct{})
+	var released sync.Once
+	defer released.Do(func() { close(release) })
+	c.KeepSessionWith(func(SessionCookie) {
+		close(saving)
+		<-release
+	})
+
+	first := make(chan error, 1)
+	go func() {
+		_, err := c.NewRun().SearchHashtag(context.Background(), "starwarsindo", "")
+		first <- err
+	}()
+	<-saving
+	second := make(chan error, 1)
+	go func() {
+		_, err := c.NewRun().SearchHashtag(context.Background(), "starwarsindo", "")
+		second <- err
+	}()
+
+	select {
+	case err := <-second:
+		if err != nil {
+			t.Errorf("second search: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a request waited for the session to be saved")
+	}
+	if got := c.cookie("sessionid"); got != "1234%3Afresher-SECRET" {
+		t.Errorf("sessionid while saving = %q, want the newer one already in use", got)
+	}
+	released.Do(func() { close(release) })
+	if err := <-first; err != nil {
+		t.Errorf("first search: %v", err)
+	}
+}
+
 func TestANewerCookieFromAnAnswerIsSentNextAndSavedOnce(t *testing.T) {
 	var cookies []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

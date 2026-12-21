@@ -313,7 +313,10 @@ func (r *IGRunner) execute(ctx, runCtx context.Context, run store.IGRunRow) erro
 			slog.Error("instagram runner: stop the other runs after a block", "run", run.ID, "error", err)
 		}
 	}
-	return r.store(context.WithoutCancel(ctx), run, result, provider.RequestsSent())
+	if err := r.store(context.WithoutCancel(ctx), run, result, provider.RequestsSent()); err != nil {
+		return r.fail(ctx, run.ID, provider.RequestsSent(), fmt.Errorf("store the run's result: %w", err))
+	}
+	return nil
 }
 
 func (r *IGRunner) store(ctx context.Context, run store.IGRunRow, result engine.Result, requests int) error {
@@ -349,7 +352,7 @@ func (r *IGRunner) fail(ctx context.Context, runID int64, requests int, cause er
 }
 
 func igKnownReels(ctx context.Context, repo *store.Repository, hashtag string, now time.Time) ([]engine.Reel, error) {
-	states, err := repo.IGReelStates(ctx, hashtag, now.Unix())
+	states, err := repo.IGReelStates(ctx, hashtag, store.IGAllRuns)
 	if err != nil {
 		return nil, err
 	}

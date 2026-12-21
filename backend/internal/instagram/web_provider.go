@@ -231,6 +231,8 @@ type WebClient struct {
 
 	mu sync.Mutex
 
+	saveMu sync.Mutex
+
 	hookMu       sync.Mutex
 	unrecognized func(endpoint Endpoint, status int, body []byte)
 	every        func(endpoint Endpoint, status int, body []byte)
@@ -302,20 +304,27 @@ func (c *WebClient) keepNewerCookies(set []*http.Cookie) {
 	if len(set) == 0 {
 		return
 	}
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	session, changed := c.mergeNewerCookies(set)
+	if changed && c.onSessionChanged != nil {
+		c.onSessionChanged(session)
+	}
+}
+
+func (c *WebClient) mergeNewerCookies(set []*http.Cookie) (SessionCookie, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	merged := mergeCookies(c.session, set, c.now())
 	if sameCookies(merged, c.session) {
-		return
+		return SessionCookie{}, false
 	}
 	session, err := NewSessionCookie(cookieHeader(merged))
 	if err != nil {
-		return
+		return SessionCookie{}, false
 	}
 	c.session = merged
-	if c.onSessionChanged != nil {
-		c.onSessionChanged(session)
-	}
+	return session, true
 }
 
 func sameCookies(a, b []*http.Cookie) bool {

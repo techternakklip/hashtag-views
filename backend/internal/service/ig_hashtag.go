@@ -46,7 +46,7 @@ func GetIGHashtag(ctx context.Context, repo *store.Repository, tag string, now t
 		overview.ActiveRun = &run
 	}
 
-	total, err := IGHashtagTotalAt(ctx, repo, hashtag, now.Unix(), lastRunID)
+	total, err := IGHashtagTotalAt(ctx, repo, hashtag, now.Unix(), store.IGAllRuns, lastRunID)
 	if err != nil {
 		return IGHashtagOverview{}, err
 	}
