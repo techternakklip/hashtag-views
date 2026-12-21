@@ -31,6 +31,8 @@ interface SearchHeaderProps {
   onFetchTikTok: (hashtag: string, force?: boolean) => void;
 }
 
+const INSTAGRAM_HASHTAG = /^[\p{L}\p{M}\p{N}_]{1,100}$/u;
+
 const PLATFORM_OPTIONS: SegmentOption<Platform>[] = [
   {
     value: 'instagram',
@@ -219,6 +221,10 @@ export function SearchHeader({
     }
 
     if (activePlatform === 'instagram') {
+      if (!INSTAGRAM_HASHTAG.test(cleaned)) {
+        setLocalError('Hashtag Instagram hanya boleh berisi huruf, angka, dan _ (maksimal 100 karakter).');
+        return;
+      }
       onStartInstagram(cleaned);
       return;
     }

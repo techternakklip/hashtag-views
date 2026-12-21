@@ -57,13 +57,14 @@ export function App() {
   });
   const instagramRunId = instagram.detail?.run.id;
   const instagramRunTag = instagram.detail?.run.hashtag;
+  const instagramRunActive = instagram.status === 'queued' || instagram.status === 'running';
   const instagramHistoryKey = selectedTag === instagramRunTag
     ? `${instagramRevision}:${instagramRunId}:${instagram.status}`
     : String(instagramRevision);
 
   useEffect(() => {
-    if (instagramSelected && instagramRunId && instagramRunTag) selectTag(instagramRunTag);
-  }, [instagramSelected, instagramRunId, instagramRunTag, selectTag]);
+    if (instagramSelected && instagramRunActive && instagramRunId && instagramRunTag) selectTag(instagramRunTag);
+  }, [instagramSelected, instagramRunActive, instagramRunId, instagramRunTag, selectTag]);
 
   useEffect(() => {
     if (instagramSelected && instagramRunId !== undefined) void refreshInstagramTags();
@@ -166,7 +167,7 @@ export function App() {
             isPlatformFading={isPlatformFading}
             viewMode={viewMode}
             hasApifyToken={health?.hasApifyToken ?? false}
-            isSubmitting={activePlatform === 'instagram' ? instagram.status === 'starting' : isSubmitting}
+            isSubmitting={activePlatform === 'instagram' ? instagram.status === 'starting' || instagram.starting : isSubmitting}
             selectedTag={selectedTag}
             trackedTags={trackedTags}
             rateLimit={activeRateLimit}
@@ -196,6 +197,23 @@ export function App() {
             <span>
               Menghitung total views <strong>#{activeRun.hashtag}</strong> di {platformLabel}...
             </span>
+          </div>
+        )}
+
+        {activePlatform === 'instagram' && instagram.startError && (
+          <div role="alert" className="animate-panel-in glass-alert-error flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-rose-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{instagram.startError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={instagram.clearStartError}
+              aria-label="Tutup pesan Instagram"
+              className="rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
 
