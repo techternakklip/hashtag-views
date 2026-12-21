@@ -9,9 +9,6 @@ import (
 	"meta-hashtag-views/internal/store"
 )
 
-// FBHashtagTotal is a hashtag's Facebook total at a time: the sum, over every
-// video, of its latest counted rounded count. Each count is Facebook's rounded
-// label ("229K"), so the total is shown with "≈".
 type FBHashtagTotal struct {
 	Hashtag    string
 	At         int64
@@ -83,8 +80,6 @@ type FBHashtagOverview struct {
 	ActiveRun *FBRun
 }
 
-// GetFBHashtag shows a hashtag's stored Facebook total, its last finished run
-// and the run queued or running for it, without sending a request.
 func GetFBHashtag(ctx context.Context, repo *store.Repository, tag string, now time.Time) (FBHashtagOverview, error) {
 	hashtag, err := NormalizeIGHashtag(tag)
 	if err != nil {
@@ -146,8 +141,6 @@ type FBHistoryRun struct {
 	Gain       *int64
 }
 
-// GetFBHashtagHistory lists a hashtag's runs, newest first, with what each
-// read and the hashtag's total after each succeeded run.
 func GetFBHashtagHistory(ctx context.Context, repo *store.Repository, tag string) (FBHashtagHistory, error) {
 	hashtag, err := NormalizeIGHashtag(tag)
 	if err != nil {

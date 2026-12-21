@@ -8,12 +8,8 @@ import (
 	"meta-hashtag-views/internal/igdomain"
 )
 
-// Provider reads Facebook for the engine: search results, then each owner's Reels tab.
 type Provider interface {
 	SearchVideos(ctx context.Context, tag, cursor string) (SearchPage, error)
-	// OwnerReels reads an owner's Reels tab. With no cursor it reads the first
-	// page and finds the owner's Reels collection; later pages need that
-	// collection ID and the previous page's cursor.
 	OwnerReels(ctx context.Context, ownerID, collectionID, cursor string) (ReelsPage, error)
 }
 
@@ -31,7 +27,6 @@ type Owner struct {
 	Name string
 }
 
-// SearchItem is one video in the search results.
 type SearchItem struct {
 	VideoID   string
 	PostID    string
@@ -47,8 +42,6 @@ type SearchPage struct {
 	EndCursor   string
 }
 
-// Reel is one Reel on an owner's Reels tab. PlayCount is nil when Facebook
-// gave no readable label; Label keeps what Facebook showed ("229K").
 type Reel struct {
 	VideoID   string
 	CreatedAt int64
@@ -57,13 +50,11 @@ type Reel struct {
 }
 
 type ReelsPage struct {
-	// CollectionID is set on the first page: later pages need it.
 	CollectionID string
-	// NoReelsTab is set on the first page when the owner has no Reels section.
-	NoReelsTab  bool
-	Reels       []Reel
-	HasNextPage bool
-	EndCursor   string
+	NoReelsTab   bool
+	Reels        []Reel
+	HasNextPage  bool
+	EndCursor    string
 }
 
 var (
@@ -73,8 +64,6 @@ var (
 	ErrStopRequested = errors.New("facebook: run stopped by a person")
 )
 
-// BlockedError is a stop Facebook caused: a login wall, a checkpoint, a rate
-// limit, or an answer we cannot read.
 type BlockedError struct {
 	Endpoint  Endpoint
 	Reason    igdomain.StopReason

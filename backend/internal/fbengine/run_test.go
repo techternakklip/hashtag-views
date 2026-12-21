@@ -28,8 +28,6 @@ var (
 	cara  = facebook.Owner{ID: "1003", Name: "Cara"}
 )
 
-// ---- hand-made Facebook pages ----
-
 type found struct {
 	id      string
 	owner   facebook.Owner
@@ -37,7 +35,6 @@ type found struct {
 	caption string
 }
 
-// tagged is a search result whose caption carries #starwars.
 func tagged(id string, owner facebook.Owner, created int64) found {
 	return found{id: id, owner: owner, created: created, caption: "Hello there #StarWars #fyp"}
 }
@@ -110,8 +107,6 @@ func (w *world) search(cursor, endCursor string, items ...found) {
 	w.p.ServeBody(facebook.EndpointSearch, facebook.SearchKey(tag, cursor), searchBody(w.t, endCursor, items...))
 }
 
-// tab serves page n (from 1) of an owner's Reels tab. Page n is asked for with
-// cursor "c<n-1>"; unless last, it points on to "c<n>".
 func (w *world) tab(owner facebook.Owner, n int, last bool, reels ...onTab) {
 	end := fmt.Sprintf("c%d", n)
 	if last {
@@ -136,7 +131,6 @@ func (w *world) failTab(owner facebook.Owner, err error) {
 	w.p.Fail(facebook.EndpointReelsSection, facebook.ReelsKey(owner.ID, ""), err)
 }
 
-// reelsCalls lists the owners whose Reels tab was asked for, one entry a page.
 func (w *world) reelsCalls() []string {
 	var owners []string
 	for _, c := range w.p.Calls() {
@@ -165,8 +159,6 @@ func (w *world) run(limits fbengine.Limits, opts fbengine.Options) fbengine.Resu
 	}
 	return result
 }
-
-// ---- what a Reel should end as ----
 
 type want struct {
 	status igdomain.ReelStatus
@@ -197,8 +189,6 @@ func assertStop(t *testing.T, result fbengine.Result, reason igdomain.StopReason
 		t.Errorf("stop reason = %q, want %q", result.StopReason, reason)
 	}
 }
-
-// ---- UC2: search ----
 
 func TestOnlyAResultWithTheExactHashtagInItsCaptionIsKept(t *testing.T) {
 	w := newWorld(t)
@@ -325,8 +315,6 @@ func TestLimitsThatCouldSearchForeverAreRefused(t *testing.T) {
 		t.Error("a run with no search page limit and no empty-page stop was accepted")
 	}
 }
-
-// ---- UC3: owners ----
 
 func TestEveryTargetFoundStopsTheCrawl(t *testing.T) {
 	w := newWorld(t)
@@ -500,8 +488,6 @@ func TestAnUnlimitedRunHasNoOwnerCap(t *testing.T) {
 	assertReels(t, result.Reels, map[string]want{"v1": counted(1000), "v2": counted(2000)})
 }
 
-// ---- UC3: known Reels from earlier runs ----
-
 func knownReel(id string, owner facebook.Owner) fbengine.Reel {
 	old := int64(1)
 	return fbengine.Reel{VideoID: id, Owner: owner, PlayCount: &old, Status: igdomain.ReelCounted}
@@ -558,8 +544,6 @@ func TestAKnownReelFoundAgainBySearchIsATargetNotARefresh(t *testing.T) {
 	}
 }
 
-// ---- UC4: counts ----
-
 func TestARoundedLabelIsKeptBesideItsNumberAndAMissingOneIsViewsHiddenNeverZero(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "", tagged("v1", alice, now), tagged("v2", alice, now), tagged("v3", alice, now))
@@ -582,8 +566,6 @@ func TestARoundedLabelIsKeptBesideItsNumberAndAMissingOneIsViewsHiddenNeverZero(
 		t.Errorf("summary = %+v", s)
 	}
 }
-
-// ---- UC5 and UC7: stops ----
 
 func TestABlockStopsTheRunAndKeepsWhatWasGathered(t *testing.T) {
 	for _, reason := range []igdomain.StopReason{
@@ -633,7 +615,7 @@ func TestFacebookServerErrorStopsTheRunAsServerErrorNotUnreachable(t *testing.T)
 	result := w.run(defaultLimits, fbengine.Options{})
 
 	assertStop(t, result, igdomain.StopServerError)
-	// The Reel itself was not looked at, as with a network failure.
+
 	assertReels(t, result.Reels, map[string]want{"v1": leftOut(igdomain.ReelUnreachable)})
 }
 
@@ -695,8 +677,6 @@ func TestAStopDuringSearchEndsTheRunAsCancelled(t *testing.T) {
 	}
 }
 
-// ---- UC6: finish search early ----
-
 func finishAfterFirstPage() fbengine.Options {
 	var finish context.CancelCauseFunc
 	return fbengine.Options{
@@ -741,8 +721,6 @@ func TestFinishingSearchLeavesKnownReelsOut(t *testing.T) {
 		t.Errorf("refreshed = %v, want none after finish-search", result.Refreshed)
 	}
 }
-
-// ---- progress ----
 
 func TestProgressReportsEverySearchPageAndEveryReelsTabPageOfTheOwnerBeingCrawled(t *testing.T) {
 	w := newWorld(t)

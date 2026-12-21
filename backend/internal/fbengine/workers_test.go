@@ -13,8 +13,6 @@ import (
 	"meta-hashtag-views/internal/igdomain"
 )
 
-// togetherProvider holds every owner's first Reels page until want owners have
-// asked for theirs, so a test passes only if the owners are read at once.
 type togetherProvider struct {
 	facebook.Provider
 	want    int32
@@ -46,7 +44,6 @@ func withWorkers(n int) fbengine.Limits {
 	return l
 }
 
-// threeOwners: Alice with two targets (two pages), Bob and Cara with one each.
 func (w *world) threeOwners() {
 	w.search("", "",
 		tagged("a1", alice, now-day), tagged("a2", alice, now-3*day),

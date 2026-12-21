@@ -394,8 +394,6 @@ type WebProvider struct {
 	signedIn   atomic.Bool
 	sessionGen int64
 
-	// slots caps this run's requests in flight (WebConfig.Concurrency). Each
-	// run has its own, so runs side by side never slow each other down.
 	slots chan struct{}
 
 	sessionMu sync.Mutex
@@ -537,9 +535,6 @@ func (p *WebProvider) GetPostDetail(ctx context.Context, code string) (PostDetai
 	return fetch(ctx, p, EndpointPostDetail, build, parsePostDetail)
 }
 
-// fetch sends a request, and once more after RetryAfter when Instagram or the
-// network failed. A second failure is returned as it is: ErrServerError when
-// Instagram answered 5xx, ErrUnreachable when no answer came.
 func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build func(context.Context) (*http.Request, error), parse func([]byte) (T, error)) (T, error) {
 	c := p.client
 	value, retry, err := attempt(ctx, p, endpoint, build, parse)

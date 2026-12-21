@@ -12,9 +12,6 @@ import (
 	"meta-hashtag-views/internal/service"
 )
 
-// FacebookRuns connects the API to the Facebook runner. Its errors and JSON
-// follow the Instagram routes; counts are Facebook's rounded labels, so each
-// Reel carries its label and the dashboard shows totals with "≈".
 type FacebookRuns struct {
 	Unlimited    bool
 	Wake         func()

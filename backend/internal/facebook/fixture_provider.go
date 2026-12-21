@@ -7,7 +7,6 @@ import (
 	"sync"
 )
 
-// Call is one request a FixtureProvider answered.
 type Call struct {
 	Endpoint Endpoint
 	Key      string
@@ -18,8 +17,6 @@ type fixtureResponse struct {
 	err  error
 }
 
-// FixtureProvider answers the engine from recorded Facebook bodies, read by
-// the same parsers as live answers. It sends nothing.
 type FixtureProvider struct {
 	files fs.FS
 	lang  string
@@ -35,7 +32,6 @@ func NewFixtureProvider(files fs.FS) *FixtureProvider {
 
 func SearchKey(tag, cursor string) string { return tag + "|" + cursor }
 
-// ReelsKey names an owner's Reels page: the first page has no cursor.
 func ReelsKey(ownerID, cursor string) string { return ownerID + "|" + cursor }
 
 func (p *FixtureProvider) Serve(endpoint Endpoint, key, file string) error {

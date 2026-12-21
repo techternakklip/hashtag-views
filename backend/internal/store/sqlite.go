@@ -27,7 +27,6 @@ func OpenSQLite(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("gagal membuka SQLite: %w", err)
 	}
 
-	// Single connection eliminates SQLITE_BUSY write contention across goroutines in modernc.org/sqlite.
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 

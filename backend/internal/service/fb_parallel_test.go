@@ -13,8 +13,6 @@ import (
 	"meta-hashtag-views/internal/service"
 )
 
-// fbSearchesMeet makes each run's first search wait until the other run has
-// searched too: it only passes when the two runs are running side by side.
 type fbSearchesMeet struct {
 	*facebook.FixtureProvider
 	arrived *atomic.Int32
@@ -39,7 +37,6 @@ func (s fbSearchesMeet) SearchVideos(ctx context.Context, tag, cursor string) (f
 	return s.FixtureProvider.SearchVideos(ctx, tag, cursor)
 }
 
-// twoRuns serves #starwars (one Reel of Alice's) and an empty #mandalorian.
 func twoRuns(t *testing.T) *fbWorld {
 	w := newFBWorld(t)
 	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"})})

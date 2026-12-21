@@ -49,7 +49,6 @@ func (l *memLog) outcomes() []string {
 	return out
 }
 
-// fakeFacebook answers the page with tokens and GraphQL by friendly name.
 type fakeFacebook struct {
 	t      *testing.T
 	mu     sync.Mutex

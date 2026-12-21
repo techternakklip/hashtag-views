@@ -13,8 +13,6 @@ import (
 	"meta-hashtag-views/internal/store"
 )
 
-// startFBRunner starts the Facebook runner: one run at a time, with the dummy
-// account's cookie, kept fresh in data/facebook-session.
 func startFBRunner(ctx context.Context, cfg config.Config, repo *store.Repository, logger *slog.Logger) (api.FacebookRuns, <-chan struct{}, error) {
 	done := make(chan struct{})
 	runs := api.FacebookRuns{Wake: func() {}, Stop: func(int64) {}}

@@ -1,6 +1,3 @@
-// Package fbengine counts the views of a Facebook hashtag: it searches the
-// Videos tab for #tag, then reads the owners' Reels tabs for the rounded play
-// counts, Limits.OwnerWorkers owners at a time.
 package fbengine
 
 import (
@@ -24,20 +21,17 @@ const (
 var ErrSearchFinished = errors.New("facebook: search ended by a person")
 
 type Progress struct {
-	Step        Step
-	OwnersDone  int
-	OwnersTotal int
-	ReelsFound  int
-	ReelsRead   int
-	SearchPages int
-	// CurrentOwner is the name of the owner last reported, Page its Reels tab
-	// page; ActiveOwners are every owner being read at the moment.
+	Step         Step
+	OwnersDone   int
+	OwnersTotal  int
+	ReelsFound   int
+	ReelsRead    int
+	SearchPages  int
 	CurrentOwner string
 	Page         int
 	ActiveOwners []ActiveOwner
 }
 
-// ActiveOwner is an owner whose Reels tab is being read, and the page it is on.
 type ActiveOwner struct {
 	OwnerID string
 	Owner   string
@@ -59,13 +53,9 @@ type OwnerEvent struct {
 }
 
 type Options struct {
-	// Known are this hashtag's Reels from earlier runs, refreshed when their
-	// owner is crawled.
-	Known    []Reel
-	Progress func(Progress)
-	Owner    func(OwnerEvent)
-	// BeginSearch gives the search its own context, so a person can end the
-	// search (cause ErrSearchFinished) and still get the owner step.
+	Known       []Reel
+	Progress    func(Progress)
+	Owner       func(OwnerEvent)
 	BeginSearch func(context.Context) (context.Context, func())
 }
 
@@ -73,9 +63,6 @@ func Run(ctx context.Context, p facebook.Provider, tag string, limits Limits) (R
 	return RunWith(ctx, p, tag, limits, Options{})
 }
 
-// RunWith runs the search step, then the owner step. A stop Facebook or a
-// person caused ends the run with a StopReason and what was read so far; an
-// error of our own is returned.
 func RunWith(ctx context.Context, p facebook.Provider, tag string, limits Limits, opts Options) (Result, error) {
 	if !limits.valid() {
 		return Result{}, fmt.Errorf("fbengine: limits must not be negative, and search needs a page limit or an empty-page stop, got %+v", limits)
@@ -149,10 +136,6 @@ type crawlOutcome struct {
 	ownersLeft bool
 }
 
-// crawlOwners reads the owners' Reels tabs, most targets first, with up to
-// limits.OwnerWorkers at once. Workers only send requests: every change to
-// result and progress happens here, one update at a time. The first error
-// stops the other workers; what they read so far is kept.
 func crawlOwners(ctx context.Context, p facebook.Provider, groups []ownerTargets, limits Limits, result *Result, progress *Progress, report func(Progress), event func(OwnerEvent)) crawlOutcome {
 	workersCtx, cancelWorkers := context.WithCancelCause(ctx)
 	defer cancelWorkers(nil)
@@ -249,8 +232,6 @@ func readTargets(targets []*Reel) int {
 	return n
 }
 
-// stop ends the run with the reason err stands for, and gives every Reel not
-// yet read the status that reason leaves it. An error of our own is returned.
 func stop(result Result, err error) (Result, error) {
 	reason, ok := stopReasonFor(err)
 	if !ok {

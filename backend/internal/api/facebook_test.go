@@ -33,7 +33,6 @@ func fbJSON(t *testing.T, v any) []byte {
 	return b
 }
 
-// fbSearchBody is a search page with Alice's tagged videos, pointing on to next.
 func fbSearchBody(t *testing.T, next string, ids ...string) []byte {
 	t.Helper()
 	edges := make([]any, len(ids))
@@ -50,7 +49,6 @@ func fbSearchBody(t *testing.T, next string, ids ...string) []byte {
 	}}}})
 }
 
-// fbTabBody is Alice's whole Reels tab: each video ID with its label.
 func fbTabBody(t *testing.T, reels ...[2]string) []byte {
 	t.Helper()
 	edges := make([]any, len(reels))

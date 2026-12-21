@@ -15,7 +15,6 @@ interface SearchHeaderProps {
   displayedPlatform: Platform;
   isPlatformFading: boolean;
   viewMode: ViewMode;
-  /** The Ringkas/Lengkap toggle; TikTok only. */
   showViewMode: boolean;
   isSubmitting: boolean;
   selectedTag: string;
@@ -30,8 +29,6 @@ interface SearchHeaderProps {
   onFetchTikTok: (hashtag: string, force?: boolean) => void;
 }
 
-// A platform counted by our own engine, still in beta: its icon hides on narrow
-// screens to make room for the chip.
 function betaLabel(platform: 'instagram' | 'facebook', name: string) {
   return (
     <>

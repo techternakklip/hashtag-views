@@ -301,8 +301,7 @@ func TestFBTheFacebookScreensReadTheEngineTables(t *testing.T) {
 	)
 	finishFBRun(t, repo, first, 120)
 	second := newFBRun(t, repo, "starwars", 200)
-	// "a" could not be read this time: it keeps its earlier count. "c" is new
-	// and was never counted.
+
 	insertFBSnapshots(t, repo,
 		fbSnapshot(second, "a", nil, "", "limit_reached", 210),
 		fbSnapshot(second, "c", nil, "", "not_found", 210),

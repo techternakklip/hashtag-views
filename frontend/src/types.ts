@@ -1,6 +1,5 @@
 export type Platform = 'instagram' | 'facebook' | 'tiktok';
 
-/** Platforms counted by our own engine (runs, owners, Reels tabs), not by Apify. */
 export type EnginePlatform = 'instagram' | 'facebook';
 export type RunMode = 'live' | 'mock' | 'direct';
 export type RunStatus = 'running' | 'completed' | 'partial' | 'failed';
@@ -159,7 +158,6 @@ export interface IGTotalReel {
   caption: string;
   takenAt: string;
   views: number | null;
-  /** Facebook only: the rounded label Facebook showed ("229K"). */
   viewsLabel?: string | null;
   countedAt: string | null;
   status: string;
@@ -172,7 +170,6 @@ export interface IGTotal {
   hashtag: string;
   at: string;
   totalViews: number;
-  /** Facebook: every count is rounded by Facebook, so the total is shown with "≈". */
   rounded?: boolean;
   counted: number;
   stale: number;

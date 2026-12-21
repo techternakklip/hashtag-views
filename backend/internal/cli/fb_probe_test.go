@@ -10,8 +10,6 @@ import (
 
 const fbTestCookie = "datr=aaa; sb=bbb; c_user=61500000000001; xs=12%3Asecretxs%3A2; fr=ccc"
 
-// inFakeProject runs the test from the backend folder of a temporary project
-// holding a copy of config/facebook.json, so the real .env is never read.
 func inFakeProject(t *testing.T) {
 	t.Helper()
 	root := t.TempDir()

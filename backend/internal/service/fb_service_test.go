@@ -26,8 +26,6 @@ var (
 	fbLimits = fbengine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10, StopSearchAfterEmptyPages: 5}
 )
 
-// ---- hand-made Facebook pages ----
-
 type fbFound struct {
 	id    string
 	owner facebook.Owner
@@ -51,8 +49,6 @@ func fbSearchBody(t *testing.T, endCursor string, items ...fbFound) []byte {
 
 type fbOnTab struct{ id, label string }
 
-// fbTabBody is the first (and only) page of a Reels tab, every Reel posted at
-// the same time as the search results.
 func fbTabBody(t *testing.T, reels ...fbOnTab) []byte {
 	t.Helper()
 	edges := make([]any, len(reels))
@@ -83,8 +79,6 @@ func fbJSON(t *testing.T, v any) []byte {
 	return b
 }
 
-// ---- world ----
-
 type fbWorld struct {
 	t      *testing.T
 	repo   *store.Repository
@@ -104,7 +98,6 @@ func newFBWorld(t *testing.T) *fbWorld {
 	return w
 }
 
-// facebook serves a fresh Facebook: one search page, and the Reels tab of each owner given.
 func (w *fbWorld) facebook(search []byte, tabs map[facebook.Owner][]byte) {
 	w.p = facebook.NewFixtureProvider(os.DirFS("../facebook/testdata"))
 	w.p.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, ""), search)
@@ -165,8 +158,6 @@ func fbReelsByID(total *service.FBHashtagTotal) map[string]service.FBTotalReel {
 	return out
 }
 
-// hooked lets a test act in the middle of a run: before an owner's Reels tab
-// or a search page is read.
 type hooked struct {
 	*facebook.FixtureProvider
 	onReels  func(ownerID, cursor string)
@@ -186,8 +177,6 @@ func (h hooked) SearchVideos(ctx context.Context, tag, cursor string) (facebook.
 	}
 	return h.FixtureProvider.SearchVideos(ctx, tag, cursor)
 }
-
-// ---- UC1: start ----
 
 func TestFBTheSameHashtagCannotBeQueuedTwice(t *testing.T) {
 	w := newFBWorld(t)
@@ -251,8 +240,6 @@ func TestFBAnUnlimitedRunIsKeptAsSuchAndGetsAnUncappedProvider(t *testing.T) {
 		t.Errorf("providers asked = %v, want one uncapped", w.unlimitedProviders)
 	}
 }
-
-// ---- UC3, UC4, UC9: counts and totals ----
 
 func TestFBASucceededRunShowsTheRoundedTotalWithEachLabel(t *testing.T) {
 	w := newFBWorld(t)
@@ -342,8 +329,6 @@ func TestFBAReelCountedThenNotFoundKeepsItsViewsInTheTotal(t *testing.T) {
 		t.Errorf("hashtag total = %+v", o.Total)
 	}
 }
-
-// ---- UC5 and UC7: stops and failures ----
 
 func TestFBAStoppedRunKeepsWhatItGatheredAndNeverShowsATotal(t *testing.T) {
 	w := newFBWorld(t)
@@ -461,8 +446,6 @@ func TestFBStoppingAnUnknownRunIsNotFound(t *testing.T) {
 	}
 }
 
-// ---- UC6: finish search ----
-
 func TestFBFinishingSearchGoesOnToTheOwnersWithTheReelsFoundSoFar(t *testing.T) {
 	w := newFBWorld(t)
 	w.facebook(fbSearchBody(t, "s1", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "2K"})})
@@ -508,8 +491,6 @@ func TestFBFinishingSearchOfAnUnknownRunIsNotFound(t *testing.T) {
 	}
 }
 
-// ---- one run at a time ----
-
 func waitFor(t *testing.T, done func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
@@ -520,8 +501,6 @@ func waitFor(t *testing.T, done func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
-
-// ---- progress ----
 
 func TestFBARunningRunShowsTheOwnerBeingCrawledItsRequestsAndRecentOwners(t *testing.T) {
 	w := newFBWorld(t)
@@ -559,8 +538,6 @@ func TestFBARunningRunShowsTheOwnerBeingCrawledItsRequestsAndRecentOwners(t *tes
 		t.Errorf("events after the run = %v, want forgotten", got)
 	}
 }
-
-// ---- UC9: hashtag and history ----
 
 func TestFBAHashtagNeverCountedHasNoTotalAndNoRun(t *testing.T) {
 	o := newFBWorld(t).hashtag()
@@ -630,8 +607,8 @@ func TestFBHistoryListsRunsNewestFirstWithTheAccumulatedTotalAfterEachSucceededR
 		got = append(got, row{value(r.TotalAfter), value(r.Gain), r.ReelsAfter, r.New, r.Refreshed})
 	}
 	want := []row{
-		{int64(250), int64(100), 3, 1, 1}, // A 150 (from the stopped run) + B 80 + C 20
-		{nil, nil, 0, 0, 1},               // a stopped run has no total of its own
+		{int64(250), int64(100), 3, 1, 1},
+		{nil, nil, 0, 0, 1},
 		{int64(150), nil, 2, 2, 0},
 	}
 	if !slices.Equal(got, want) {
@@ -646,8 +623,6 @@ func TestFBAHashtagWithNoRunHasAnEmptyHistory(t *testing.T) {
 		t.Errorf("history = %+v, err %v", h, err)
 	}
 }
-
-// ---- request log ----
 
 func TestFBTheRequestLogStoresEachRequestAndCountsTheLastDay(t *testing.T) {
 	repo := openMigrated(t)

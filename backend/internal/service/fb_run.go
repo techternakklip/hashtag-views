@@ -10,9 +10,6 @@ import (
 	"meta-hashtag-views/internal/store"
 )
 
-// Facebook runs use the same service errors (IGError) and hashtag rule as
-// Instagram runs: the kinds and messages are the platform's, not Instagram's.
-
 const fbRecentRuns = 20
 
 type FBRun struct {
@@ -54,8 +51,6 @@ type FBRunGathered struct {
 	LeftOut   map[igdomain.ReelStatus]int
 }
 
-// FBRequestLog stores the requests sent to Facebook in fb_request_log; the
-// daily cap counts from it.
 type FBRequestLog struct {
 	repo *store.Repository
 }
@@ -95,8 +90,6 @@ func StartFBRun(ctx context.Context, repo *store.Repository, tag string, unlimit
 	return id, nil
 }
 
-// StopFBRun ends a queued run at once (it reports false: nothing to signal) or
-// asks a running run to stop (true: the runner must be told).
 func StopFBRun(ctx context.Context, repo *store.Repository, id int64, now time.Time) (bool, error) {
 	row, found, err := repo.FBGetRun(ctx, id)
 	if err != nil {

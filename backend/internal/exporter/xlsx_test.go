@@ -11,7 +11,6 @@ import (
 	"meta-hashtag-views/internal/domain"
 )
 
-// xlsxCell is a cell as the sheet XML stores it.
 type xlsxCell struct {
 	Ref    string `xml:"r,attr"`
 	Style  string `xml:"s,attr"`
@@ -37,8 +36,6 @@ type xlsxSheet struct {
 	} `xml:"autoFilter"`
 }
 
-// openXLSX unzips the workbook, checks every part is well-formed XML, and
-// parses the one sheet.
 func openXLSX(t *testing.T, payload []byte) (xlsxSheet, map[string]string) {
 	t.Helper()
 	zr, err := zip.NewReader(bytes.NewReader(payload), int64(len(payload)))

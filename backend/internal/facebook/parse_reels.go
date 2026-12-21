@@ -62,8 +62,6 @@ type reelsNextPayload struct {
 	} `json:"data"`
 }
 
-// parseReelsSection reads the first page of an owner's Reels tab: the Reels
-// collection ID and the first Reels.
 func parseReelsSection(body []byte, lang string) (ReelsPage, error) {
 	first := firstJSON(body)
 	if first == nil {
@@ -97,7 +95,6 @@ func parseReelsSection(body []byte, lang string) (ReelsPage, error) {
 	return ReelsPage{}, unrecognized(EndpointReelsSection)
 }
 
-// parseReelsNext reads a later page of an owner's Reels tab.
 func parseReelsNext(body []byte, lang string) (ReelsPage, error) {
 	first := firstJSON(body)
 	if first == nil {

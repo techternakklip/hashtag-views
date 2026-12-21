@@ -70,7 +70,6 @@ func scanFBRun(row rowScanner) (FBRunRow, error) {
 	return r, err
 }
 
-// FBCreateRun queues a run, unless the hashtag already has one queued or running.
 func (r *Repository) FBCreateRun(ctx context.Context, hashtag string, unlimited bool, createdAt int64) (int64, bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -210,7 +209,6 @@ func fbFinishRun(ctx context.Context, q igQuerier, id int64, end FBRunEnd) error
 	return nil
 }
 
-// FBFinishRunWithSnapshots stores a run's snapshots and its end in one transaction.
 func (r *Repository) FBFinishRunWithSnapshots(ctx context.Context, id int64, end FBRunEnd, snapshots []FBSnapshotRow) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -229,7 +227,6 @@ func (r *Repository) FBFinishRunWithSnapshots(ctx context.Context, id int64, end
 	return nil
 }
 
-// FBFailRunningRuns marks runs a stopped server left running as failed.
 func (r *Repository) FBFailRunningRuns(ctx context.Context, message string, at int64) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE fb_run SET status = 'failed', error_message = ?, finished_at = ? WHERE status = 'running'`, message, at)

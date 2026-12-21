@@ -73,9 +73,6 @@ func (s *storyPayload) caption() string {
 	return ""
 }
 
-// parseSearchPage reads one page of search results (Videos tab). A result that
-// is not a video is skipped. A page whose shape we do not know stops the run
-// instead of reading as zero videos.
 func parseSearchPage(body []byte) (SearchPage, error) {
 	first := firstJSON(body)
 	if first == nil {

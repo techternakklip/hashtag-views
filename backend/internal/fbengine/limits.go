@@ -1,19 +1,14 @@
 package fbengine
 
-// Limits caps a Facebook run. Zero means no cap. The empty-page stops apply
-// even to an unlimited run.
 type Limits struct {
 	MaxSearchPages             int
 	MaxOwnersPerRun            int
 	MaxProfilePages            int
 	StopSearchAfterEmptyPages  int
 	StopProfileAfterEmptyPages int
-	// OwnerWorkers is how many owners' Reels tabs are read at once (0 or 1:
-	// one at a time).
-	OwnerWorkers int
+	OwnerWorkers               int
 }
 
-// Unlimited keeps only the empty-page stops, and the owner workers.
 func (l Limits) Unlimited() Limits {
 	return Limits{
 		StopSearchAfterEmptyPages:  l.StopSearchAfterEmptyPages,

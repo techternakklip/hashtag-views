@@ -19,7 +19,6 @@ func FacebookConfigPath(projectRoot string) string {
 	return filepath.Join(projectRoot, "config", "facebook.json")
 }
 
-// FacebookSessionPath is where the newest Facebook cookie is kept, next to the database.
 func FacebookSessionPath(databasePath string) string {
 	return filepath.Join(filepath.Dir(databasePath), "facebook-session")
 }
@@ -66,10 +65,7 @@ type facebookFile struct {
 	Pacing             struct {
 		RetryAfterSeconds int `json:"retry_after_seconds"`
 		TimeoutSeconds    int `json:"timeout_seconds"`
-		// Concurrency is how many owners' Reels tabs one run reads at once,
-		// and how many requests one run has in flight. Each run has its own,
-		// so two runs can have twice as many.
-		Concurrency int `json:"concurrency"`
+		Concurrency       int `json:"concurrency"`
 	} `json:"pacing"`
 	Limits struct {
 		Unlimited                  bool `json:"unlimited"`
@@ -87,7 +83,6 @@ var facebookSessionHeaders = []string{"cookie", "x-fb-lsd", "authorization"}
 
 var facebookSessionFormFields = []string{"fb_dtsg", "lsd", "jazoest", "av", "__user"}
 
-// CountLabelLanguages are the account languages whose play_count_reduced labels can be read.
 var CountLabelLanguages = []string{"en", "id"}
 
 func LoadFacebook(path string, getenv func(string) string) (Facebook, error) {
@@ -176,7 +171,6 @@ func LoadFacebook(path string, getenv func(string) string) (Facebook, error) {
 	}, nil
 }
 
-// UseSavedSession swaps in the saved session when it grew from the cookie now in .env.
 func (fb *Facebook) UseSavedSession(path string) (bool, error) {
 	saved, found, err := facebook.ReadSessionFile(path, fb.CopiedCookie)
 	if err != nil || !found {

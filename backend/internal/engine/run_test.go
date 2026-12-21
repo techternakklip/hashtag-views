@@ -441,7 +441,7 @@ func TestInstagramServerErrorStopsTheRunAsServerErrorNotUnreachable(t *testing.T
 	if result.StopReason != igdomain.StopServerError {
 		t.Errorf("stop reason = %q, want server_error", result.StopReason)
 	}
-	// The Reel itself was not looked at, as with a network failure.
+
 	assertReels(t, result, map[string]want{"DgYIAlyBaZ5": leftOut(igdomain.ReelUnreachable)})
 }
 

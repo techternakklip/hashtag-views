@@ -22,8 +22,6 @@ import (
 	"meta-hashtag-views/internal/tiktok"
 )
 
-// The Apify runner is removed, and Facebook's shared screens (summary, videos,
-// export, tracked hashtags) read our own engine's fb_* tables.
 func TestAPIFacebookScreensReadTheEngineTablesAndApifyIsGone(t *testing.T) {
 	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "api.db"))
 	if err != nil {
@@ -57,7 +55,6 @@ func TestAPIFacebookScreensReadTheEngineTablesAndApifyIsGone(t *testing.T) {
 		t.Fatalf("missing expected security headers: %v", resp.Header)
 	}
 
-	// The Apify runner is gone: /api/runs does not exist any more.
 	for _, path := range []string{"/api/runs", "/api/runs/1"} {
 		postResp, err := http.Post(srv.URL+path, "application/json", bytes.NewBufferString(`{"hashtag":"gta","platforms":["facebook"]}`))
 		if err != nil {
@@ -269,7 +266,6 @@ func TestAPITikTokDirectFetchSummaryAndExport(t *testing.T) {
 	}
 }
 
-// getXLSXSheet downloads an .xlsx export and returns its sheet's XML.
 func getXLSXSheet(t *testing.T, url, filename string) string {
 	t.Helper()
 	resp, err := http.Get(url)
@@ -523,7 +519,7 @@ func TestAPIFeatureFlagsDisablePlatforms(t *testing.T) {
 	}
 	defer healthResp.Body.Close()
 	var healthBody struct {
-		EnabledPlatforms []domain.Platform                  `json:"enabledPlatforms"`
+		EnabledPlatforms []domain.Platform                    `json:"enabledPlatforms"`
 		RateLimits       map[domain.Platform]ratelimit.Status `json:"rateLimits"`
 	}
 	if err := json.NewDecoder(healthResp.Body).Decode(&healthBody); err != nil {

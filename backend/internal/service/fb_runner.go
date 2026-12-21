@@ -25,7 +25,6 @@ type FBRunEvent struct {
 	Reels   int
 }
 
-// FBActiveOwner is an owner whose Reels tab a running run is reading.
 type FBActiveOwner struct {
 	OwnerID string
 	Owner   string
@@ -42,10 +41,6 @@ type fbLiveRun struct {
 	cancelSearch context.CancelCauseFunc
 }
 
-// FBRunner starts every queued Facebook run at once, like Instagram. Each run
-// reads several owners at a time (limits.OwnerWorkers); each run's provider
-// caps its own requests in flight (FB_CONCURRENCY), so runs side by side keep
-// their speed.
 type FBRunner struct {
 	repo        *store.Repository
 	newProvider func(unlimited bool) FBRunProvider
@@ -73,7 +68,6 @@ func NewFBRunner(repo *store.Repository, newProvider func(unlimited bool) FBRunP
 	}
 }
 
-// ActiveOwners are the owners a running run is reading at the moment.
 func (r *FBRunner) ActiveOwners(id int64) []FBActiveOwner {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -94,7 +88,6 @@ func (r *FBRunner) setActiveOwners(id int64, owners []fbengine.ActiveOwner) {
 	r.active[id] = active
 }
 
-// FailInterruptedFBRuns marks runs a stopped server left running as failed.
 func FailInterruptedFBRuns(ctx context.Context, repo *store.Repository, now time.Time) error {
 	n, err := repo.FBFailRunningRuns(ctx, fbInterruptedRunMessage, now.Unix())
 	if err != nil {
@@ -106,7 +99,6 @@ func FailInterruptedFBRuns(ctx context.Context, repo *store.Repository, now time
 	return nil
 }
 
-// Events are the recent owner events of a running run (checking, done).
 func (r *FBRunner) Events(id int64) []FBRunEvent {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -120,7 +112,6 @@ func (r *FBRunner) addEvent(id int64, e FBRunEvent) {
 	r.events[id] = events[max(0, len(events)-fbRecentEvents):]
 }
 
-// register makes id a live run, unless it already is one.
 func (r *FBRunner) register(ctx context.Context, id int64) (context.Context, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -150,7 +141,6 @@ func (r *FBRunner) Wake() {
 	}
 }
 
-// Stop tells a running run to stop after the request in flight.
 func (r *FBRunner) Stop(id int64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -160,8 +150,6 @@ func (r *FBRunner) Stop(id int64) {
 	}
 }
 
-// FinishSearch ends the search of a run in its search step; the run goes on
-// to the owners with the Reels found so far.
 func (r *FBRunner) FinishSearch(ctx context.Context, id int64) error {
 	r.mu.Lock()
 	if live := r.live[id]; live != nil && live.cancelSearch != nil {
@@ -215,7 +203,6 @@ func (r *FBRunner) Loop(ctx context.Context) {
 	}
 }
 
-// StartQueued starts every queued run in the background, side by side.
 func (r *FBRunner) StartQueued(ctx context.Context) error {
 	queued, err := r.repo.FBRunsWithStatus(ctx, string(igdomain.RunQueued))
 	if err != nil {
@@ -240,7 +227,6 @@ func (r *FBRunner) StartQueued(ctx context.Context) error {
 	return nil
 }
 
-// RunNext runs the oldest queued run to its end, in the caller's goroutine.
 func (r *FBRunner) RunNext(ctx context.Context) (bool, error) {
 	queued, err := r.repo.FBRunsWithStatus(ctx, string(igdomain.RunQueued))
 	if err != nil || len(queued) == 0 {

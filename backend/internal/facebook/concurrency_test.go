@@ -12,7 +12,6 @@ import (
 	"time"
 )
 
-// inFlight counts the requests a server is answering at once.
 type inFlight struct {
 	now, most atomic.Int32
 }
@@ -29,8 +28,6 @@ func (f *inFlight) enter() {
 
 func (f *inFlight) leave() { f.now.Add(-1) }
 
-// slowFacebook answers the page with tokens and every search with no result,
-// each after delay, and counts what is in flight.
 func slowFacebook(t *testing.T, delay time.Duration) (*httptest.Server, *inFlight, *atomic.Int32) {
 	t.Helper()
 	counter, posts := &inFlight{}, &atomic.Int32{}
@@ -171,11 +168,11 @@ func TestFBAWaitForASlotEndsWhenTheRunIsCancelled(t *testing.T) {
 	server, _, _ := slowFacebook(t, 300*time.Millisecond)
 	c, _ := concurrentClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 1 })
 	run := c.NewRun()
-	if err := run.CheckSession(context.Background()); err != nil { // the page tokens are ready
+	if err := run.CheckSession(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	go func() { _, _ = run.SearchVideos(context.Background(), "starwars", "") }()
-	time.Sleep(50 * time.Millisecond) // the run's only slot is taken
+	time.Sleep(50 * time.Millisecond)
 
 	ctx, cancel := context.WithCancelCause(context.Background())
 	waited := make(chan error, 1)

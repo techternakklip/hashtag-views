@@ -11,7 +11,6 @@ const hashtagPath = `/api/facebook/hashtags/${tag}`;
 
 configure({ asyncUtilTimeout: 4000 });
 
-// A Facebook run as the server sends it: no ownersSkipped.
 function run(status: IGRun['status'], fields: Partial<IGRun> = {}): Omit<IGRun, 'ownersSkipped'> {
   return {
     id: 1, hashtag: tag, status, stopReason: null, errorMessage: null, step: null,
@@ -185,8 +184,6 @@ describe('Facebook in the dashboard', () => {
     const fetch = mockServer((path) => {
       calls += 1;
       if (calls > 100) throw new Error(`request loop, last ${path}`);
-      // The newest run is listed first, and #starwars is the first chip: the
-      // panel restores #mandalorian while #starwars is the hashtag picked.
       if (path === runsPath) return json({ runs: [second, first] });
       if (path === `${runsPath}/1`) return json(detail(first));
       if (path === `${runsPath}/2`) return json(detail(second));

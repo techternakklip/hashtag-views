@@ -134,7 +134,7 @@ describe('Instagram in the dashboard', () => {
     expect(screen.getByText('2 dari 3 Reels terbaca').getAttribute('title')).toBe('Belum terbaca: 1 akun privat');
 
     const filter = screen.getByRole('combobox', { name: 'Status Reel' });
-    expect(filter.closest('details')?.open).toBe(false); // the compact view keeps the list closed
+    expect(filter.closest('details')?.open).toBe(false);
     expect(screen.getByText('0 views')).toBeTruthy();
     expect(screen.queryByText(/masih dihitung memakai views/)).toBeNull();
     fireEvent.change(filter, { target: { value: 'private' } });
@@ -333,7 +333,6 @@ describe('Instagram in the dashboard', () => {
 
     render(<App />);
     expect(await screen.findByRole('tab', { name: 'Instagram Beta' })).toBeTruthy();
-    // Ringkas/Lengkap is TikTok's only: Instagram and Facebook always use Ringkas.
     expect(screen.queryByRole('button', { name: 'Lengkap' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Opsi' })).toBeNull();
     expect(screen.getByRole('main').className).toContain('max-w-xl');

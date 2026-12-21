@@ -1,7 +1,3 @@
--- Facebook, read by our own engine (session cookie of the dummy account, Comet GraphQL).
--- Times are INTEGER Unix seconds, UTC. Never a URL, a header, a body or the cookie.
-
--- One row per request sent to Facebook. The daily cap is counted from here.
 CREATE TABLE IF NOT EXISTS fb_request_log (
 	id          INTEGER PRIMARY KEY,
 	endpoint    TEXT    NOT NULL,
@@ -15,8 +11,6 @@ CREATE TABLE IF NOT EXISTS fb_request_log (
 
 CREATE INDEX IF NOT EXISTS idx_fb_request_log_created_at ON fb_request_log (created_at);
 
--- One row per run a person starts. One worker runs queued runs one at a time, oldest first.
--- status: queued, running, succeeded, stopped, failed.
 CREATE TABLE IF NOT EXISTS fb_run (
 	id                INTEGER PRIMARY KEY,
 	hashtag           TEXT    NOT NULL,
@@ -44,12 +38,6 @@ CREATE TABLE IF NOT EXISTS fb_run (
 CREATE INDEX IF NOT EXISTS idx_fb_run_status_created_at ON fb_run (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_fb_run_hashtag_created_at ON fb_run (hashtag, created_at);
 
--- What one run read of one Facebook Reel (or video). Append-only: the total of a hashtag at
--- time T is the sum, over every video_id, of its latest counted snapshot at or before T.
--- play_count is the rounded count Facebook shows, parsed from play_count_label ("229K");
--- NULL when not read, never 0 in its place.
--- status: counted, views_hidden, not_found, limit_reached, blocked, unreachable, cancelled.
--- source: search (found by this run's search) or refresh (known, seen again on a crawled page).
 CREATE TABLE IF NOT EXISTS fb_reel_snapshot (
 	id               INTEGER PRIMARY KEY,
 	run_id           INTEGER NOT NULL REFERENCES fb_run (id),

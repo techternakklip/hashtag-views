@@ -11,9 +11,6 @@ import (
 	"strings"
 )
 
-// The session file keeps the newest cookie Facebook sent, next to the database.
-// Its first line holds a fingerprint of the cookie in .env it grew from, so a
-// different cookie pasted in .env replaces it.
 const sessionOriginPrefix = "from:"
 
 func ReadSessionFile(path string, copied SessionCookie) (SessionCookie, bool, error) {

@@ -8,8 +8,6 @@ import (
 	"time"
 )
 
-// SessionCookie is the whole Cookie header of the dummy Facebook account.
-// It never prints, logs or marshals its value.
 type SessionCookie struct {
 	value *string
 }
@@ -34,10 +32,8 @@ func (c SessionCookie) LogValue() slog.Value         { return slog.StringValue("
 func (c SessionCookie) MarshalJSON() ([]byte, error) { return []byte(`"[redacted]"`), nil }
 func (c SessionCookie) MarshalText() ([]byte, error) { return []byte("[redacted]"), nil }
 
-// Set reports whether the cookie holds a value.
 func (c SessionCookie) Set() bool { return c.value != nil }
 
-// UserID is the account's c_user: the av and __user of every request.
 func (c SessionCookie) UserID() string { return cookieValue(c.raw(), "c_user") }
 
 func (c SessionCookie) raw() string {
@@ -72,8 +68,6 @@ func cookieHeader(cookies []*http.Cookie) string {
 	return strings.Join(parts, "; ")
 }
 
-// mergeCookies applies Set-Cookie answers to the session: a newer value
-// replaces the old one, and a cookie Facebook removes or lets expire is dropped.
 func mergeCookies(cookies, set []*http.Cookie, now time.Time) []*http.Cookie {
 	out := append([]*http.Cookie(nil), cookies...)
 	for _, s := range set {

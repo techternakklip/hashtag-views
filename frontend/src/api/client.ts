@@ -93,8 +93,6 @@ export function getExportUrl(tag: string, format: 'csv' | 'xlsx' | 'json', platf
   return `${API_BASE}/api/hashtags/${encodeURIComponent(tag)}/export?${sp.toString()}`;
 }
 
-// Runs of our own engine. Instagram and Facebook share the routes under
-// /api/<platform>/ and the shapes below; Facebook's own fields are mapped onto them.
 
 interface FBTotalReelPayload {
   videoId: string;

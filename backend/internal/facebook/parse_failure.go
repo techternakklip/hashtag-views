@@ -9,12 +9,11 @@ import (
 
 const metaErrorPrefix = "for (;;);"
 
-// Meta error codes Facebook answers with in place of data.
 const (
-	metaErrorTokensExpired = 1357004 // fb_dtsg or lsd no longer valid: read the page again
-	metaErrorNotLoggedIn   = 1357001 // the session is gone
-	metaErrorRateLimited   = 1675004 // "Rate limit exceeded"
-	metaErrorBlockedAction = 368     // "You're temporarily blocked"
+	metaErrorTokensExpired = 1357004
+	metaErrorNotLoggedIn   = 1357001
+	metaErrorRateLimited   = 1675004
+	metaErrorBlockedAction = 368
 )
 
 func blockedFor(endpoint Endpoint, code int) *BlockedError {
@@ -28,7 +27,6 @@ func blockedFor(endpoint Endpoint, code int) *BlockedError {
 	}
 }
 
-// metaFailureIn reads a "for (;;);{"error":…}" answer.
 func metaFailureIn(endpoint Endpoint, body []byte) *BlockedError {
 	rest, ok := bytes.CutPrefix(bytes.TrimSpace(body), []byte(metaErrorPrefix))
 	if !ok {
@@ -43,7 +41,6 @@ func metaFailureIn(endpoint Endpoint, body []byte) *BlockedError {
 	return blockedFor(endpoint, p.Error)
 }
 
-// graphQLFailureIn reads a GraphQL answer that carries errors and no data.
 func graphQLFailureIn(endpoint Endpoint, first []byte) *BlockedError {
 	var p struct {
 		Data   json.RawMessage `json:"data"`
@@ -61,8 +58,6 @@ func graphQLFailureIn(endpoint Endpoint, first []byte) *BlockedError {
 	return blockedFor(endpoint, p.Errors[0].Code)
 }
 
-// firstJSON returns the first JSON value of a body. Facebook streams a GraphQL
-// answer as several JSON values, one per line: the first holds the data.
 func firstJSON(body []byte) []byte {
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	var first json.RawMessage

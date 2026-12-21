@@ -8,14 +8,8 @@ import (
 	"meta-hashtag-views/internal/igdomain"
 )
 
-// olderMargin is how much older than the oldest target the last Reel of a page
-// must be before the crawl gives up on the owner. It allows for the search
-// time and the Reels tab time of one video not being the same.
 const olderMargin = 24 * 60 * 60
 
-// crawlReelsTab pages an owner's Reels tab, newest first, until every target
-// is found or a stop rule ends it. Known Reels on the pages read are refreshed,
-// but never make the crawl go further.
 func crawlReelsTab(ctx context.Context, p facebook.Provider, g ownerTargets, limits Limits, onPage func(page, reels int)) ([]Reel, error) {
 	pending := make(map[string]*Reel, len(g.targets))
 	for _, t := range g.targets {
@@ -57,8 +51,7 @@ func crawlReelsTab(ctx context.Context, p facebook.Provider, g ownerTargets, lim
 				delete(unseen, r.VideoID)
 			}
 		}
-		// The last Reel of a page is its oldest. Looking only at it keeps a
-		// pinned old Reel at the top of the tab from ending the crawl early.
+
 		passedOldest := len(result.Reels) > 0 && result.Reels[len(result.Reels)-1].CreatedAt < oldest-olderMargin
 
 		if foundTarget {

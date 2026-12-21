@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// GraphQLQuery is one persisted Facebook query: its doc_id, friendly name,
-// and a variables template with {{placeholders}}.
 type GraphQLQuery struct {
 	DocID        string
 	FriendlyName string
@@ -21,7 +19,6 @@ func (q GraphQLQuery) forCursor(cursor string) GraphQLQuery {
 	return q
 }
 
-// WebConfig is config/facebook.json, read by config.LoadFacebook.
 type WebConfig struct {
 	BaseURL     string
 	GraphQLPath string
@@ -31,8 +28,6 @@ type WebConfig struct {
 	PageHeaders map[string]string
 	Form        map[string]string
 
-	// CountLabelLanguage is the language of the dummy account, which decides
-	// how play_count_reduced is written ("en": 1.7M, "id": 1,7 jt).
 	CountLabelLanguage string
 
 	Search        GraphQLQuery
@@ -40,9 +35,8 @@ type WebConfig struct {
 	SectionSuffix string
 	ReelsNext     GraphQLQuery
 
-	RetryAfter time.Duration
-	Timeout    time.Duration
-	// Concurrency caps the requests in flight of each run; runs do not share it.
+	RetryAfter  time.Duration
+	Timeout     time.Duration
 	Concurrency int
 
 	MaxRequestsPerRun int

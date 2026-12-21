@@ -10,8 +10,6 @@ import (
 	"meta-hashtag-views/internal/igdomain"
 )
 
-// searchReels pages the Videos tab of the search for #tag and keeps the
-// videos whose caption carries the exact hashtag.
 func searchReels(ctx context.Context, p facebook.Provider, tag string, limits Limits, found func(page, reels int)) ([]Reel, error) {
 	var reels []Reel
 	seen := map[string]bool{}
@@ -69,9 +67,6 @@ type ownerTargets struct {
 	known   []Reel
 }
 
-// groupByOwner groups the tagged Reels by owner, most targets first (ties keep
-// search order), and adds each owner's known Reels from earlier runs so they
-// get refreshed. An owner with only known Reels gets no group: it is not crawled.
 func groupByOwner(reels []Reel, known []Reel) []ownerTargets {
 	var groups []ownerTargets
 	index := map[string]int{}

@@ -13,17 +13,8 @@ import (
 	"meta-hashtag-views/internal/domain"
 )
 
-// An .xlsx file is a zip of XML parts. This writer makes the smallest
-// workbook Excel opens without a repair prompt: one sheet, a bold header row
-// that stays in view when scrolling, a filter on every column, set column
-// widths, numbers stored as numbers (shown as 1,234) and times as Excel
-// dates. Text cells are inline strings, never formulas, so a caption that
-// starts with "=" stays text.
-
-// XLSXContentType is the media type of an .xlsx file.
 const XLSXContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-// maxCellText is the most characters an Excel cell holds.
 const maxCellText = 32767
 
 type cellKind int
@@ -53,8 +44,6 @@ func optionalNumberCell(n *int64) cell {
 	return numberCell(*n)
 }
 
-// timeCell is an Excel date for an RFC 3339 time, text for anything else,
-// and empty for "".
 func timeCell(s string) cell {
 	if s == "" {
 		return cell{kind: cellEmpty}
@@ -77,8 +66,6 @@ type sheet struct {
 	rows    [][]cell
 }
 
-// ToXLSX is the per-video export as a workbook: the CSV's data, with
-// readable headers.
 func ToXLSX(videos []domain.VideoViewRow) ([]byte, error) {
 	s := sheet{name: "Video", columns: []column{
 		{"Platform", 11}, {"Hashtag", 18}, {"ID Video", 22}, {"Views", 14}, {"Sumber Views", 18},
@@ -97,7 +84,6 @@ func ToXLSX(videos []domain.VideoViewRow) ([]byte, error) {
 	return s.write()
 }
 
-// ToAggregateXLSX is TikTok's check history as a workbook.
 func ToAggregateXLSX(snapshots []domain.AggregateSnapshot) ([]byte, error) {
 	s := sheet{name: "Riwayat", columns: []column{
 		{"ID", 8}, {"Platform", 11}, {"Hashtag", 18}, {"Total Video", 13}, {"Total Views", 16},
@@ -113,7 +99,6 @@ func ToAggregateXLSX(snapshots []domain.AggregateSnapshot) ([]byte, error) {
 	return s.write()
 }
 
-// Cell styles, by their index in styles.xml's cellXfs.
 const (
 	styleDefault = 0
 	styleHeader  = 1
@@ -217,8 +202,6 @@ func (s sheet) write() ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// writeRow writes one row. textStyle styles its text cells; numbers and
-// times always get their own format.
 func writeRow(buf *bytes.Buffer, r int, cells []cell, textStyle int) {
 	fmt.Fprintf(buf, `<row r="%d">`, r)
 	for i, c := range cells {
@@ -240,12 +223,10 @@ func writeRow(buf *bytes.Buffer, r int, cells []cell, textStyle int) {
 	buf.WriteString(`</row>`)
 }
 
-// excelSerial is t as Excel's date number in UTC: days since 1899-12-30.
 func excelSerial(t time.Time) float64 {
 	return float64(t.UTC().Unix())/86400 + 25569
 }
 
-// columnName is the letter of the 0-based column i: A, B, ... Z, AA.
 func columnName(i int) string {
 	name := ""
 	for i++; i > 0; i = (i - 1) / 26 {
@@ -261,8 +242,6 @@ func truncateCell(s string) string {
 	return string([]rune(s)[:maxCellText])
 }
 
-// escapeXML escapes text for an XML element or attribute. Characters XML
-// cannot hold (most control characters) become U+FFFD.
 func escapeXML(s string) string {
 	var b strings.Builder
 	_ = xml.EscapeText(&b, []byte(s))

@@ -90,8 +90,6 @@ func (r *Repository) igVideos(ctx context.Context, hashtag string, opts domain.V
 	return sortAndLimitVideos(rows, opts), nil
 }
 
-// sortAndLimitVideos orders engine video rows the way the Apify list does
-// (views first, rows without views last) and cuts them to opts.Limit.
 func sortAndLimitVideos(rows []domain.VideoViewRow, opts domain.VideoQueryOptions) []domain.VideoViewRow {
 	nullsLast := func(a, b domain.VideoViewRow) (bool, bool) {
 		if (a.ViewsCount == nil) != (b.ViewsCount == nil) {

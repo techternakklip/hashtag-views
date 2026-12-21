@@ -39,7 +39,6 @@ export function App() {
   const enginePlatform: EnginePlatform = displayedPlatform === 'facebook' ? 'facebook' : 'instagram';
   const engineReady = showEngine && activePlatform === displayedPlatform && !isBootstrapping;
   const bumpEngineRevision = () => setEngineRevision((revision) => revision + 1);
-  // One hook per engine platform, so switching tabs never mixes their runs.
   const instagramEngine = useInstagramRun(engineReady && enginePlatform === 'instagram', bumpEngineRevision, 'instagram');
   const facebookEngine = useInstagramRun(engineReady && enginePlatform === 'facebook', bumpEngineRevision, 'facebook');
   const engine = enginePlatform === 'facebook' ? facebookEngine : instagramEngine;
@@ -49,8 +48,6 @@ export function App() {
     ? `${engineRevision}:${engineRunId}:${engine.status}`
     : String(engineRevision);
 
-  // A layout effect, so a run that is just started or restored never paints
-  // one frame as if another hashtag were picked (its panel would flicker).
   useLayoutEffect(() => {
     if (engineReady && engineRunId && engineRunTag) selectTag(engineRunTag);
   }, [engineReady, engineRunId, engineRunTag, selectTag]);
@@ -68,20 +65,14 @@ export function App() {
     void engine.start(tag);
   };
 
-  // Picking a hashtag also moves the run panel to that hashtag's run when it
-  // is queued or running: several runs can be running at once.
   const pickTag = (tag: string) => {
     selectTag(tag);
     if (activePlatform === 'facebook') facebookEngine.follow(tag);
     else if (activePlatform === 'instagram') instagramEngine.follow(tag);
   };
 
-  // The run panel belongs to the run's hashtag: picking another chip hides it,
-  // while the run goes on and picking its chip again shows it.
   const showRunPanel = !engineRunTag || !selectedTag || selectedTag === engineRunTag;
 
-  // Instagram and Facebook always use the compact view (the narrow page): there
-  // the full view only widened it. TikTok keeps the person's choice.
   const shownViewMode: ViewMode = isEnginePlatform(displayedPlatform) ? 'simple' : viewMode;
   const isDetailed = shownViewMode === 'detailed';
 
@@ -205,7 +196,6 @@ export function App() {
               )}
             </>
           ) : summary && (
-            // TikTok: an aggregate count, with its check history in the detailed view.
             <div key={viewMode} className="animate-fade-in space-y-4">
               <ResultSummary
                 key={`${displayedPlatform}:${viewMode}`}

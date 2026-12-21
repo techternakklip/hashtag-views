@@ -29,7 +29,6 @@ export function InstagramReels({
   const activeFilter = counts.has(filter) ? filter : '';
   const filtered = activeFilter ? reels.filter((reel) => reel.status === activeFilter) : reels;
   const pages = Math.max(1, Math.ceil(filtered.length / REELS_PER_PAGE));
-  // The list can shrink when it reloads: never stay past its last page.
   const current = Math.min(page, pages);
   const first = (current - 1) * REELS_PER_PAGE;
   const visible = filtered.slice(first, first + REELS_PER_PAGE);

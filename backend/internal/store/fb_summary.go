@@ -9,11 +9,6 @@ import (
 	"meta-hashtag-views/internal/domain"
 )
 
-// The Facebook views of the dashboard's shared screens (summary, video list,
-// tracked hashtags, export) come from our own engine's fb_* tables. The old
-// Apify Facebook rows stay in the original tables, archived: they are still in
-// the all-platform report but no longer in the Facebook views.
-
 const FBSummaryDisclaimer = "Perkiraan dari Reels yang ditemukan pencarian Facebook. Views tiap Reel dibulatkan oleh Facebook (mis. 229K), jadi totalnya juga perkiraan. Total menjumlahkan views terakhir yang terbaca tiap Reel di semua run; Reel tanpa views dipisahkan, tidak dihitung 0."
 
 func (r *Repository) fbSummary(ctx context.Context, hashtag string) (domain.HashtagSummary, error) {

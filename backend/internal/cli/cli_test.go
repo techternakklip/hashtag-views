@@ -43,8 +43,6 @@ func seedArchivedFacebook(t *testing.T, dbPath string) {
 	}
 }
 
-// The Apify fetch command is removed; report and export still read the
-// archived Apify rows.
 func TestCLIFetchIsGoneAndReportAndExportReadArchivedData(t *testing.T) {
 	tmp := t.TempDir()
 	dbPath := filepath.Join(tmp, "cli.db")

@@ -24,11 +24,8 @@ const (
 	StopUnrecognizedResponse StopReason = "unrecognized_response"
 	StopLimitReached         StopReason = "limit_reached"
 	StopUnreachable          StopReason = "unreachable"
-	// StopServerError: the platform answered, but with HTTP 5xx twice in a
-	// row. Unlike StopUnreachable the network was fine; on Facebook it most
-	// often means the saved session went bad.
-	StopServerError StopReason = "server_error"
-	StopCancelled   StopReason = "cancelled"
+	StopServerError          StopReason = "server_error"
+	StopCancelled            StopReason = "cancelled"
 )
 
 func (r StopReason) IsBlock() bool {

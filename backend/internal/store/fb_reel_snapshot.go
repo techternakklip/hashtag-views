@@ -23,9 +23,6 @@ type FBSnapshotRow struct {
 	CreatedAt      int64
 }
 
-// FBReelState is what is known of one video of a hashtag at a time: its latest
-// snapshot, and its latest counted views (with their label) even when a later
-// check could not read them.
 type FBReelState struct {
 	Latest       FBSnapshotRow
 	CountedViews *int64
@@ -84,8 +81,6 @@ func (r *Repository) queryFBSnapshots(ctx context.Context, query string, args ..
 	return out, rows.Err()
 }
 
-// FBReelStates gives, for every video of a hashtag seen at or before at, its
-// latest snapshot and its latest counted views, newest video first.
 func (r *Repository) FBReelStates(ctx context.Context, hashtag string, at int64) ([]FBReelState, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		WITH s AS (

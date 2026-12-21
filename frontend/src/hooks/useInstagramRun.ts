@@ -155,9 +155,6 @@ export function useInstagramRun(
     watch(runId);
   }, [watch]);
 
-  // follow watches the hashtag's queued or running run, if it is not the run
-  // watched already. Only a hashtag the user picks calls it, so the panel and
-  // the picked hashtag never chase each other.
   const follow = useCallback((hashtag: string) => {
     cancelFollow();
     const controller = new AbortController();

@@ -10,8 +10,6 @@ import (
 	"meta-hashtag-views/internal/igdomain"
 )
 
-// PageTokens are the per-session form fields read from a facebook.com page.
-// They never print.
 type PageTokens struct {
 	value *pageTokens
 }
@@ -65,8 +63,6 @@ var (
 	hsiPattern     = regexp.MustCompile(`"hsi":"(\d+)"`)
 )
 
-// parsePageTokens reads the tokens from a page. A page with no signed-in user
-// (USER_ID 0, or no fb_dtsg) means the session is gone.
 func parsePageTokens(body []byte) (PageTokens, error) {
 	user := userIDPattern.FindSubmatch(body)
 	dtsg := dtsgPattern.FindSubmatch(body)

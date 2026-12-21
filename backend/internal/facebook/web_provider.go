@@ -32,8 +32,6 @@ const (
 	OutcomeOurError      Outcome = "error"
 )
 
-// RequestRecord is one request sent to Facebook, for fb_request_log. It never
-// holds a URL, a header, a body or the cookie.
 type RequestRecord struct {
 	Endpoint  Endpoint
 	Status    int
@@ -54,8 +52,6 @@ const (
 	maxRedirects     = 3
 )
 
-// WebClient talks to facebook.com as the dummy account. One client serves
-// every run; each run gets its own WebProvider.
 type WebClient struct {
 	cfg  WebConfig
 	log  RequestLog
@@ -94,21 +90,16 @@ func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClien
 	}
 }
 
-// KeepSessionWith is called with the session each time Facebook sends a newer cookie.
 func (c *WebClient) KeepSessionWith(fn func(SessionCookie)) { c.onSessionChanged = fn }
 
-// KeepUnrecognized is handed every answer the parsers could not read.
 func (c *WebClient) KeepUnrecognized(fn func(endpoint Endpoint, status int, body []byte)) {
 	c.unrecognized = fn
 }
 
-// KeepEveryAnswer is handed every answer.
 func (c *WebClient) KeepEveryAnswer(fn func(endpoint Endpoint, status int, body []byte)) {
 	c.every = fn
 }
 
-// BaseURL is where Facebook serves this account: www.facebook.com may send it
-// to another host, such as web.facebook.com.
 func (c *WebClient) BaseURL() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -139,8 +130,7 @@ func (c *WebClient) keepNewerCookies(set []*http.Cookie) {
 	}
 	session, err := NewSessionCookie(cookieHeader(merged))
 	if err != nil {
-		// Facebook dropped c_user, xs or datr: keep the old session, so the
-		// next request shows the login wall plainly.
+
 		return
 	}
 	c.session = merged
@@ -169,8 +159,6 @@ func (c *WebClient) newProvider(unlimited bool) *WebProvider {
 	}
 }
 
-// WebProvider is one run's view of Facebook: its own search session, page
-// tokens, and request count.
 type WebProvider struct {
 	client    *WebClient
 	unlimited bool
@@ -178,8 +166,6 @@ type WebProvider struct {
 	bsid      string
 	tsid      string
 
-	// slots caps this run's requests in flight (WebConfig.Concurrency). Each
-	// run has its own, so runs side by side never slow each other down.
 	slots chan struct{}
 
 	tokensMu  sync.Mutex
@@ -193,7 +179,6 @@ func (p *WebProvider) RequestsSent() int {
 	return p.sent
 }
 
-// CheckSession reads the page tokens, which proves the session is signed in.
 func (p *WebProvider) CheckSession(ctx context.Context) error {
 	_, _, err := p.currentTokens(ctx)
 	return err
@@ -245,8 +230,6 @@ func tokensExpired(err error) bool {
 	return ok && blocked.MetaError == metaErrorTokensExpired
 }
 
-// withTokens sends a request with the page tokens. When Facebook says the
-// tokens expired, it reads the page again once and sends the request again.
 func withTokens[T any](ctx context.Context, p *WebProvider, call func(context.Context, PageTokens) (T, error)) (T, error) {
 	tokens, gen, err := p.currentTokens(ctx)
 	if err != nil {
@@ -299,14 +282,10 @@ func (p *WebProvider) OwnerReels(ctx context.Context, ownerID, collectionID, cur
 	})
 }
 
-// SectionToken is the sectionToken of an owner's Reels section.
 func SectionToken(ownerID, suffix string) string {
 	return base64.StdEncoding.EncodeToString([]byte("app_section:" + ownerID + ":" + suffix))
 }
 
-// fetch sends a request, and once more after RetryAfter when Facebook or the
-// network failed. A second failure is returned as it is: ErrServerError when
-// Facebook answered 5xx, ErrUnreachable when no answer came.
 func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build func(context.Context) (*http.Request, error), parse func([]byte) (T, error)) (T, error) {
 	var zero T
 	value, retry, err := attempt(ctx, p, endpoint, build, parse)
@@ -361,8 +340,7 @@ func (p *WebProvider) freeSlot() { <-p.slots }
 func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build func(context.Context) (*http.Request, error), parse func([]byte) (T, error)) (T, bool, error) {
 	var zero T
 	c := p.client
-	// The slot is held for the request only, not for a retry wait (fetch
-	// sleeps between attempts), so a wait never holds up other requests.
+
 	if err := p.takeSlot(ctx); err != nil {
 		return zero, false, err
 	}
@@ -428,10 +406,6 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	return value, false, err
 }
 
-// send sends a request. A page request follows Facebook's redirects within
-// facebook.com by hand (Go would drop the cookie on a host change, such as
-// www.facebook.com to web.facebook.com) and remembers the host it lands on.
-// A redirect to a login or checkpoint page is returned, not followed.
 func (c *WebClient) send(req *http.Request, followFacebook bool) (int, string, []*http.Cookie, []byte, error) {
 	var setCookies []*http.Cookie
 	for hop := 0; ; hop++ {
@@ -519,8 +493,6 @@ var (
 	redirectHost    = regexp.MustCompile(`^[a-z0-9.-]{1,100}$`)
 )
 
-// redirectLabel names a redirect target for the request log without its query
-// or any ID in its path.
 func redirectLabel(location string) string {
 	if location == "" {
 		return "without a target"
@@ -619,7 +591,6 @@ func (c WebConfig) graphQLForm(q GraphQLQuery, variables []byte) url.Values {
 	return form
 }
 
-// RequestPreview is a request the engine would send, shown by fb-probe-check.
 type RequestPreview struct {
 	Name         string
 	Method       string
@@ -662,8 +633,6 @@ func (c WebConfig) Previews(tag, ownerID string) ([]RequestPreview, error) {
 	return previews, nil
 }
 
-// renderVariables fills a variables template. "{{cursor}}" alone becomes the
-// cursor, or null without one; other {{name}} placeholders are replaced inside strings.
 func renderVariables(template json.RawMessage, values map[string]string, cursor string) ([]byte, error) {
 	var tree any
 	decoder := json.NewDecoder(bytes.NewReader(template))

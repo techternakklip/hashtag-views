@@ -94,9 +94,6 @@ export function leftOutLabel(status: string, platform: EnginePlatform = 'instagr
   return LEFT_OUT_LABELS[platform][status] ?? status;
 }
 
-// Why the latest run did not check a Reel again: it stopped before reaching
-// the Reel's owner. A Reel with these statuses was not looked at, unlike
-// views_hidden, private or not_found, which are what a check found.
 function notRecheckedReasons(platform: EnginePlatform): Record<string, string> {
   return {
     blocked: 'run terakhir berhenti karena blokir',
@@ -108,11 +105,6 @@ function notRecheckedReasons(platform: EnginePlatform): Record<string, string> {
 
 export type ReelStatusText = { status: string; note: string | null };
 
-/**
- * The status lines of one Reel in the list. A Reel whose views were read by
- * an earlier run says so, instead of reading as if the Reel itself were
- * blocked: its views still count, from that earlier check.
- */
 export function reelStatusText(
   reel: { status: string; views: number | null },
   checkedText: string,
@@ -133,12 +125,6 @@ export function reelStatusText(
   };
 }
 
-/**
- * The line under a hashtag total: how many of the Reels found were read
- * ("286 dari 347 Reels terbaca"), and why the others were not, for a hover
- * title. Every Reel found is either read (its views are in the total) or
- * left out, so nothing is taken away from the total.
- */
 export function reelsReadText(
   total: Pick<IGTotal, 'counted' | 'leftOut' | 'rounded'>,
   platform: EnginePlatform = 'instagram',

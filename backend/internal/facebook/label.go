@@ -16,10 +16,6 @@ var multipliers = map[string]map[string]int64{
 	"id": {"": 1, "rb": 1_000, "jt": 1_000_000, "M": 1_000_000_000},
 }
 
-// ParsePlayCountLabel reads Facebook's rounded play count label, written in the
-// account's language: "229K", "1.7M" in English; "229 rb", "1,7 jt" in
-// Indonesian, where M means a billion. It never guesses: a label it cannot
-// read gives false.
 func ParsePlayCountLabel(label, lang string) (int64, bool) {
 	label = strings.TrimSpace(strings.ReplaceAll(label, "\u00a0", " "))
 	var pattern *regexp.Regexp
