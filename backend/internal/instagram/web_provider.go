@@ -237,8 +237,6 @@ type WebClient struct {
 	now   func() time.Time
 	sleep func(context.Context, time.Duration) error
 
-	slots chan struct{}
-
 	signInMu   sync.Mutex
 	sessionGen atomic.Int64
 
@@ -270,21 +268,20 @@ func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClien
 		},
 		now:   time.Now,
 		sleep: sleepContext,
-		slots: make(chan struct{}, max(1, cfg.Concurrency)),
 	}
 }
 
-func (c *WebClient) takeSlot(ctx context.Context) error {
+func (p *WebProvider) takeSlot(ctx context.Context) error {
 	select {
-	case c.slots <- struct{}{}:
+	case p.slots <- struct{}{}:
 		return nil
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	}
 }
 
-func (c *WebClient) freeSlot() {
-	<-c.slots
+func (p *WebProvider) freeSlot() {
+	<-p.slots
 }
 
 func (c *WebClient) finished() {
@@ -379,12 +376,15 @@ func (c *WebClient) hasSession() bool {
 	return cookieIn(c.session, "sessionid") != "" && cookieIn(c.session, "ds_user_id") != ""
 }
 
-func (c *WebClient) NewRun() *WebProvider {
-	return &WebProvider{client: c, sessionGen: c.sessionGen.Load()}
-}
+func (c *WebClient) NewRun() *WebProvider { return c.newProvider(false) }
 
-func (c *WebClient) NewUnlimitedRun() *WebProvider {
-	return &WebProvider{client: c, unlimited: true, sessionGen: c.sessionGen.Load()}
+func (c *WebClient) NewUnlimitedRun() *WebProvider { return c.newProvider(true) }
+
+func (c *WebClient) newProvider(unlimited bool) *WebProvider {
+	return &WebProvider{
+		client: c, unlimited: unlimited, sessionGen: c.sessionGen.Load(),
+		slots: make(chan struct{}, max(1, c.cfg.Concurrency)),
+	}
 }
 
 type WebProvider struct {
@@ -393,6 +393,10 @@ type WebProvider struct {
 	unlimited  bool
 	signedIn   atomic.Bool
 	sessionGen int64
+
+	// slots caps this run's requests in flight (WebConfig.Concurrency). Each
+	// run has its own, so runs side by side never slow each other down.
+	slots chan struct{}
 
 	sessionMu sync.Mutex
 	tokens    PageTokens
@@ -533,6 +537,9 @@ func (p *WebProvider) GetPostDetail(ctx context.Context, code string) (PostDetai
 	return fetch(ctx, p, EndpointPostDetail, build, parsePostDetail)
 }
 
+// fetch sends a request, and once more after RetryAfter when Instagram or the
+// network failed. A second failure is returned as it is: ErrServerError when
+// Instagram answered 5xx, ErrUnreachable when no answer came.
 func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build func(context.Context) (*http.Request, error), parse func([]byte) (T, error)) (T, error) {
 	c := p.client
 	value, retry, err := attempt(ctx, p, endpoint, build, parse)
@@ -543,11 +550,7 @@ func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build 
 		var zero T
 		return zero, err
 	}
-	value, retry, err = attempt(ctx, p, endpoint, build, parse)
-	if retry {
-		var zero T
-		return zero, ErrUnreachable
-	}
+	value, _, err = attempt(ctx, p, endpoint, build, parse)
 	return value, err
 }
 
@@ -576,10 +579,10 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	var zero T
 	c := p.client
 
-	if err := c.takeSlot(ctx); err != nil {
+	if err := p.takeSlot(ctx); err != nil {
 		return zero, false, err
 	}
-	defer c.freeSlot()
+	defer p.freeSlot()
 
 	if err := context.Cause(ctx); err != nil {
 		return zero, false, err
@@ -620,7 +623,7 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 		sendErr, retryable = ErrUnreachable, true
 	case status >= 500:
 		record.Outcome = OutcomeServerError
-		sendErr, retryable = ErrUnreachable, true
+		sendErr, retryable = ErrServerError, true
 	}
 	if sendErr != nil {
 		if logErr := c.record(ctx, record); logErr != nil {

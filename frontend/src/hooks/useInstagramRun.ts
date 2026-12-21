@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  fetchInstagramRun,
-  fetchInstagramRuns,
-  finishInstagramSearch,
-  startInstagramRun,
-  stopInstagramRun,
+  fetchEngineRun,
+  fetchEngineRuns,
+  finishEngineSearch,
+  startEngineRun,
+  stopEngineRun,
 } from '../api/client';
-import type { IGRunDetail, IGRunStatus } from '../types';
+import type { EnginePlatform, IGRunDetail, IGRunStatus } from '../types';
+import { formatPlatformLabel } from '../utils/format';
 
 export const IG_POLL_MS = 1500;
 
@@ -20,7 +21,12 @@ function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) => void) {
+export function useInstagramRun(
+  enabled: boolean,
+  onFinished: (hashtag: string) => void,
+  platform: EnginePlatform = 'instagram',
+) {
+  const label = formatPlatformLabel(platform);
   const [status, setStatus] = useState<InstagramRunViewStatus>('idle');
   const [detail, setDetail] = useState<IGRunDetail | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -31,6 +37,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
   const lastHashtagRef = useRef('');
   const timerRef = useRef<number | null>(null);
   const watchRef = useRef<AbortController | null>(null);
+  const followRef = useRef<AbortController | null>(null);
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
 
@@ -52,7 +59,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
       const tick = async () => {
         if (controller.signal.aborted) return;
         try {
-          const next = await fetchInstagramRun(runId, controller.signal);
+          const next = await fetchEngineRun(platform, runId, controller.signal);
           if (controller.signal.aborted) return;
           setDetail(next);
           setStatus(next.run.status);
@@ -69,17 +76,23 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
           onFinishedRef.current(next.run.hashtag);
         } catch (err) {
           if (controller.signal.aborted) return;
-          setErrorMsg(messageOf(err, 'Gagal memantau run Instagram.'));
+          setErrorMsg(messageOf(err, `Gagal memantau run ${label}.`));
           setStatus('error');
         }
       };
       void tick();
     },
-    [clearWatch],
+    [clearWatch, platform, label],
   );
+
+  const cancelFollow = useCallback(() => {
+    followRef.current?.abort();
+    followRef.current = null;
+  }, []);
 
   const start = useCallback(
     async (hashtag: string) => {
+      cancelFollow();
       clearWatch();
       const controller = new AbortController();
       watchRef.current = controller;
@@ -91,15 +104,15 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
       setStopStatus('idle');
       setFinishSearchState({ status: 'idle' });
       try {
-        const { id } = await startInstagramRun(hashtag, controller.signal);
+        const { id } = await startEngineRun(platform, hashtag, controller.signal);
         if (!controller.signal.aborted) watch(id);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setErrorMsg(messageOf(err, 'Gagal memulai run Instagram.'));
+        setErrorMsg(messageOf(err, `Gagal memulai run ${label}.`));
         setStatus('error');
       }
     },
-    [clearWatch, watch],
+    [cancelFollow, clearWatch, watch, platform, label],
   );
 
   const stop = useCallback(async () => {
@@ -109,13 +122,13 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
     setStopStatus('pending');
     setErrorMsg('');
     try {
-      await stopInstagramRun(runId);
+      await stopEngineRun(platform, runId);
     } catch (err) {
       if (watchController.signal.aborted) return;
       setErrorMsg(messageOf(err, 'Gagal menghentikan run.'));
       setStopStatus('failed');
     }
-  }, []);
+  }, [platform]);
 
   const finishSearch = useCallback(async () => {
     const runId = runIdRef.current;
@@ -123,7 +136,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
     if (runId === null || !watchController || watchController.signal.aborted) return;
     setFinishSearchState({ status: 'pending' });
     try {
-      await finishInstagramSearch(runId);
+      await finishEngineSearch(platform, runId);
     } catch (err) {
       if (watchController.signal.aborted) return;
       setFinishSearchState({
@@ -131,7 +144,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
         message: messageOf(err, 'Gagal mengakhiri pencarian.'),
       });
     }
-  }, []);
+  }, [platform]);
 
   const monitor = useCallback((runId: number) => {
     setStatus('starting');
@@ -141,6 +154,23 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
     setFinishSearchState({ status: 'idle' });
     watch(runId);
   }, [watch]);
+
+  // follow watches the hashtag's queued or running run, if it is not the run
+  // watched already. Only a hashtag the user picks calls it, so the panel and
+  // the picked hashtag never chase each other.
+  const follow = useCallback((hashtag: string) => {
+    cancelFollow();
+    const controller = new AbortController();
+    followRef.current = controller;
+    fetchEngineRuns(platform, controller.signal)
+      .then((runs) => {
+        if (controller.signal.aborted) return;
+        const mine = runs.filter((r) => r.hashtag === hashtag);
+        const active = mine.find((r) => r.status === 'running') ?? mine.find((r) => r.status === 'queued');
+        if (active && active.id !== runIdRef.current) monitor(active.id);
+      })
+      .catch(() => {});
+  }, [cancelFollow, monitor, platform]);
 
   const retry = useCallback(() => {
     const runId = runIdRef.current;
@@ -156,6 +186,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
   }, [start, watch]);
 
   const dismiss = useCallback(() => {
+    cancelFollow();
     clearWatch();
     runIdRef.current = null;
     setStatus('idle');
@@ -163,12 +194,12 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
     setErrorMsg('');
     setStopStatus('idle');
     setFinishSearchState({ status: 'idle' });
-  }, [clearWatch]);
+  }, [cancelFollow, clearWatch]);
 
   useEffect(() => {
     if (!enabled) return;
     const ac = new AbortController();
-    fetchInstagramRuns(ac.signal)
+    fetchEngineRuns(platform, ac.signal)
       .then((runs) => {
         if (ac.signal.aborted || watchRef.current !== null) return;
         const active =
@@ -177,12 +208,15 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
       })
       .catch(() => {});
     return () => ac.abort();
-  }, [enabled, monitor]);
+  }, [enabled, monitor, platform]);
 
-  useEffect(() => clearWatch, [clearWatch]);
+  useEffect(() => () => {
+    cancelFollow();
+    clearWatch();
+  }, [cancelFollow, clearWatch]);
 
   return {
     status, detail, errorMsg, stopStatus, finishSearchState,
-    start, stop, finishSearch, retry, dismiss, monitor,
+    start, stop, finishSearch, retry, dismiss, monitor, follow,
   };
 }

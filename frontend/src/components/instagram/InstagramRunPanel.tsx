@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Clock, Loader2, RotateCcw, Square, X } from 'lucide-react';
 import type { InstagramFinishSearchState, InstagramRunViewStatus, InstagramStopStatus } from '../../hooks/useInstagramRun';
-import type { IGActiveOwner, IGRun, IGRunDetail } from '../../types';
-import { formatNumber, formatShortTime } from '../../utils/format';
-import { igLeftOutText, igStopReasonText } from '../../utils/instagramText';
+import type { EnginePlatform, IGActiveOwner, IGRun, IGRunDetail } from '../../types';
+import { ownerText, viewsText } from '../../utils/engine';
+import { formatNumber, formatPlatformLabel, formatShortTime } from '../../utils/format';
+import { igLeftOutText, igStopReasonText, reelsReadText } from '../../utils/instagramText';
 
 interface InstagramRunPanelProps {
   status: InstagramRunViewStatus;
@@ -16,6 +17,7 @@ interface InstagramRunPanelProps {
   onRestart: (hashtag: string) => void;
   onRetry: () => void;
   onDismiss: () => void;
+  platform?: EnginePlatform;
 }
 
 const actionCls =
@@ -25,22 +27,22 @@ function pageText(page: number): string {
   return `halaman ke-${Math.max(1, page)}`;
 }
 
-function stepText(run: IGRun, activeOwners: IGActiveOwner[]): string {
+function stepText(run: IGRun, activeOwners: IGActiveOwner[], platform: EnginePlatform): string {
   if (run.step === 'owners') {
     if (activeOwners.length > 1) {
       return `Langkah 2 dari 2: membuka tab Reels ${activeOwners.length} akun sekaligus`;
     }
     const [only] = activeOwners;
     if (only) {
-      return `Langkah 2 dari 2: membuka tab Reels @${only.owner}, ${pageText(only.page)}`;
+      return `Langkah 2 dari 2: membuka tab Reels ${ownerText(platform, only.owner)}, ${pageText(only.page)}`;
     }
     return run.currentOwner
-      ? `Langkah 2 dari 2: membuka tab Reels @${run.currentOwner}, ${pageText(run.page)}`
+      ? `Langkah 2 dari 2: membuka tab Reels ${ownerText(platform, run.currentOwner)}, ${pageText(run.page)}`
       : 'Langkah 2 dari 2: pindah ke akun berikutnya…';
   }
   return run.searchPages > 0
     ? `Langkah 1 dari 2: membaca halaman pencarian ke-${run.searchPages}`
-    : 'Langkah 1 dari 2: memulai pencarian di Instagram…';
+    : `Langkah 1 dari 2: memulai pencarian di ${formatPlatformLabel(platform)}…`;
 }
 
 function Shell({ tone, children }: { tone: 'neutral' | 'error'; children: ReactNode }) {
@@ -108,8 +110,12 @@ export function InstagramRunPanel({
   onRestart,
   onRetry,
   onDismiss,
+  platform = 'instagram',
 }: InstagramRunPanelProps) {
   if (status === 'idle') return null;
+  const label = formatPlatformLabel(platform);
+  const rounded = platform === 'facebook';
+  const views = (n: number) => viewsText(n, rounded, formatNumber);
 
   if (status === 'starting' || !detail) {
     if (status === 'error') {
@@ -133,7 +139,7 @@ export function InstagramRunPanel({
       <Shell tone="neutral">
         <p className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin text-zinc-600" />
-          Menyiapkan run Instagram…
+          Menyiapkan run {label}…
         </p>
       </Shell>
     );
@@ -150,7 +156,7 @@ export function InstagramRunPanel({
       <Shell tone="error">
         <p className="flex items-center gap-2 font-medium text-rose-800">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          {errorMsg || 'Gagal memantau run Instagram.'}
+          {errorMsg || `Gagal memantau run ${label}.`}
         </p>
         <p className="text-xs text-rose-800/80">
           Run #{run.hashtag} mungkin masih berjalan di server. Coba muat ulang statusnya.
@@ -192,15 +198,15 @@ export function InstagramRunPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 font-medium text-zinc-950">
             <Loader2 className="h-4 w-4 animate-spin text-zinc-600" />
-            Menghitung views #{run.hashtag} di Instagram
+            Menghitung views #{run.hashtag} di {label}
           </p>
         </div>
-        <p className="text-xs text-zinc-600">{stepText(run, activeOwners)}</p>
+        <p className="text-xs text-zinc-600">{stepText(run, activeOwners, platform)}</p>
         {activeOwners.length > 1 && (
           <ul aria-label="Akun yang sedang dicek" className="flex flex-wrap gap-1.5 text-xs text-zinc-700">
             {activeOwners.map((a) => (
               <li key={a.owner} className="glass-surface rounded-full px-2.5 py-1 tabular-nums">
-                @{a.owner} · {pageText(a.page)}
+                {ownerText(platform, a.owner)} · {pageText(a.page)}
               </li>
             ))}
           </ul>
@@ -230,7 +236,7 @@ export function InstagramRunPanel({
           <ul className="space-y-1 text-xs text-zinc-600">
             {recent.map((e, i) => (
               <li key={`${e.at}-${e.owner}-${i}`} className="tabular-nums">
-                {formatShortTime(e.at)} · @{e.owner}{' '}
+                {formatShortTime(e.at)} · {ownerText(platform, e.owner)}{' '}
                 {e.kind === 'checking'
                   ? 'sedang dicek'
                   : e.kind === 'done'
@@ -270,7 +276,7 @@ export function InstagramRunPanel({
   }
 
   if (status === 'succeeded') {
-    const leftOut = total ? igLeftOutText(total.leftOut) : '';
+    const leftOut = total ? igLeftOutText(total.leftOut, platform) : '';
     return (
       <Shell tone="neutral">
         <p className="flex items-center gap-2 font-medium text-zinc-950">
@@ -284,17 +290,16 @@ export function InstagramRunPanel({
           <div>
             <p className="text-xs text-zinc-500">Perkiraan total views #{run.hashtag}</p>
             <p className="tabular-nums text-2xl font-semibold text-zinc-950">
-              {formatNumber(total.totalViews)}
+              {views(total.totalViews)}
             </p>
-            <p className="text-xs text-zinc-600">
-              Dari {formatNumber(total.counted)} Reels.
-              {leftOut && ` Tidak dihitung: ${leftOut}.`}
-            </p>
+            {(() => {
+              const read = reelsReadText(total, platform);
+              return <p className="text-xs text-zinc-600" title={read.title}>{read.text}</p>;
+            })()}
           </div>
         ) : (run.reelsFound > 0 || leftOut) && (
-          <p className="text-xs text-zinc-600">
+          <p className="text-xs text-zinc-600" title={leftOut ? `Belum terbaca: ${leftOut}` : undefined}>
             Belum ada Reel dengan hashtag ini yang terbaca views-nya.
-            {leftOut && ` Tidak dihitung: ${leftOut}.`}
           </p>
         )}
         {gathered && (
@@ -304,8 +309,9 @@ export function InstagramRunPanel({
           </p>
         )}
         <p className="text-xs text-zinc-500">
-          Perkiraan: dihitung dari Reel yang ditampilkan pencarian Instagram, dan hasil pencarian
-          bisa berubah-ubah.
+          {platform === 'facebook'
+            ? 'Perkiraan: hanya Reel yang ditampilkan pencarian Facebook yang dihitung.'
+            : 'Perkiraan: dihitung dari Reel yang ditampilkan pencarian Instagram, dan hasil pencarian bisa berubah-ubah.'}
         </p>
         <DismissButton onDismiss={onDismiss} />
       </Shell>
@@ -313,7 +319,7 @@ export function InstagramRunPanel({
   }
 
   if (status === 'stopped') {
-    const text = igStopReasonText(run.stopReason);
+    const text = igStopReasonText(run.stopReason, platform);
     return (
       <Shell tone="neutral">
         <p className="flex items-center gap-2 font-medium text-amber-800">
@@ -323,7 +329,7 @@ export function InstagramRunPanel({
         <p className="text-xs text-zinc-700">{text.reason}</p>
         {gathered && gathered.counted > 0 && (
           <p className="text-xs text-zinc-700">
-            Hasil sebagian · {formatNumber(gathered.views)} views dari{' '}
+            Hasil sebagian · {views(gathered.views)} views dari{' '}
             {formatNumber(gathered.counted)} Reels yang sempat dibaca.
           </p>
         )}

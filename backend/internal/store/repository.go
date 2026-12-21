@@ -213,6 +213,9 @@ func (r *Repository) GetHashtagSummaryByPlatform(ctx context.Context, hashtag st
 	if platform == domain.PlatformInstagram {
 		return r.igSummary(ctx, hashtag)
 	}
+	if platform == domain.PlatformFacebook {
+		return r.fbSummary(ctx, hashtag)
+	}
 
 	summary := domain.HashtagSummary{
 		Hashtag: hashtag,
@@ -471,6 +474,9 @@ func (r *Repository) ListHashtagVideos(ctx context.Context, hashtag string, opts
 	if opts.Platform == string(domain.PlatformInstagram) {
 		return r.igVideos(ctx, hashtag, opts)
 	}
+	if opts.Platform == string(domain.PlatformFacebook) {
+		return r.fbVideos(ctx, hashtag, opts)
+	}
 	var whereClauses []string
 	args := []any{hashtag}
 	whereClauses = append(whereClauses, "rn = 1")
@@ -596,6 +602,9 @@ func (r *Repository) ListTrackedHashtagsByPlatform(ctx context.Context, platform
 	}
 	if platform == domain.PlatformInstagram {
 		return r.igTrackedHashtags(ctx)
+	}
+	if platform == domain.PlatformFacebook {
+		return r.fbTrackedHashtags(ctx)
 	}
 
 	var (

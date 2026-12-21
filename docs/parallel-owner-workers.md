@@ -80,9 +80,11 @@ In [web_provider.go](../backend/internal/instagram/web_provider.go). With
 concurrency 1 the behaviour must be identical to today.
 
 **What runs at the same time:** `slots chan struct{}` of size
-`cfg.Concurrency` on `WebClient`. There is one `WebClient` for the app, so the
-limit is app-wide. A slot is held for one attempt only; the 30 s retry wait
-holds no slot and no lock.
+`cfg.Concurrency` on each `WebProvider`, which is one per run. (It was on the
+one `WebClient` at first, so app-wide. The maintainer changed it on
+2026-12-18 so that runs side by side do not run at half speed: two runs of 3
+can now have 6 requests in flight.) A slot is held for one attempt only; the
+30 s retry wait holds no slot and no lock.
 
 **`WebClient.mu` guards only short sections, never the HTTP call:**
 - Checking the caps and reserving the request: `p.sent++` and a client-wide

@@ -1,18 +1,19 @@
 import type {
+  EnginePlatform,
   HashtagSummary,
   HealthResponse,
   IGHashtagHistory,
   IGHashtagOverview,
+  IGHistoryRun,
   IGRun,
   IGRunDetail,
+  IGTotal,
+  IGTotalReel,
   Platform,
   RateLimitsResponse,
   RateLimitStatus,
-  RunOptions,
-  RunRecord,
   TikTokFetchResponse,
   TrackedHashtag,
-  VideoViewRow,
 } from '../types';
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '';
@@ -79,34 +80,6 @@ export function fetchHashtagSummary(
   );
 }
 
-export async function fetchHashtagVideos(
-  tag: string,
-  params: { platform: Platform; q?: string; sort?: string; limit?: number },
-  signal?: AbortSignal,
-): Promise<VideoViewRow[]> {
-  const sp = new URLSearchParams({ platform: params.platform });
-  if (params.q) sp.set('q', params.q);
-  if (params.sort) sp.set('sort', params.sort);
-  if (params.limit) sp.set('limit', String(params.limit));
-  const data = await requestJSON<{ videos: VideoViewRow[] }>(
-    `/api/hashtags/${encodeURIComponent(tag)}/videos?${sp.toString()}`,
-    { signal },
-  );
-  return data.videos;
-}
-
-export function startHashtagRun(opts: RunOptions): Promise<RunRecord> {
-  return requestJSON<RunRecord>('/api/runs', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(opts),
-  });
-}
-
-export function fetchRunStatus(runId: number, signal?: AbortSignal): Promise<RunRecord> {
-  return requestJSON<RunRecord>(`/api/runs/${runId}`, { signal });
-}
-
 export function fetchTikTokHashtag(hashtag: string, force = false): Promise<TikTokFetchResponse> {
   return requestJSON<TikTokFetchResponse>('/api/tiktok/fetch', {
     method: 'POST',
@@ -115,13 +88,66 @@ export function fetchTikTokHashtag(hashtag: string, force = false): Promise<TikT
   });
 }
 
-export function getExportUrl(tag: string, format: 'csv' | 'json', platform: Platform): string {
+export function getExportUrl(tag: string, format: 'csv' | 'xlsx' | 'json', platform: Platform): string {
   const sp = new URLSearchParams({ format, platform });
   return `${API_BASE}/api/hashtags/${encodeURIComponent(tag)}/export?${sp.toString()}`;
 }
 
-export function startInstagramRun(hashtag: string, signal?: AbortSignal): Promise<{ id: number }> {
-  return requestJSON<{ id: number }>('/api/instagram/runs', {
+// Runs of our own engine. Instagram and Facebook share the routes under
+// /api/<platform>/ and the shapes below; Facebook's own fields are mapped onto them.
+
+interface FBTotalReelPayload {
+  videoId: string;
+  permalink: string;
+  ownerId: string;
+  ownerName: string;
+  caption: string;
+  postedAt: string;
+  views: number | null;
+  viewsLabel: string | null;
+  countedAt: string | null;
+  status: string;
+  checkedAt: string;
+  new: boolean;
+  seenThisRun: boolean;
+}
+
+type EngineTotalPayload = Omit<IGTotal, 'reels'> & { reels: Array<IGTotalReel | FBTotalReelPayload> };
+type EngineRunPayload = Omit<IGRun, 'ownersSkipped'> & { ownersSkipped?: number };
+
+function engineRun<T extends EngineRunPayload>(run: T): T & IGRun {
+  return { ...run, ownersSkipped: run.ownersSkipped ?? 0 };
+}
+
+function engineTotal(total: EngineTotalPayload | null): IGTotal | null {
+  if (!total) return null;
+  return {
+    ...total,
+    reels: total.reels.map((reel) =>
+      'videoId' in reel
+        ? {
+            code: reel.videoId,
+            permalink: reel.permalink,
+            ownerUsername: reel.ownerName,
+            caption: reel.caption,
+            takenAt: reel.postedAt,
+            views: reel.views,
+            viewsLabel: reel.viewsLabel,
+            countedAt: reel.countedAt,
+            status: reel.status,
+            checkedAt: reel.checkedAt,
+            new: reel.new,
+            seenThisRun: reel.seenThisRun,
+          }
+        : reel,
+    ),
+  };
+}
+
+const enginePath = (platform: EnginePlatform) => `/api/${platform}`;
+
+export function startEngineRun(platform: EnginePlatform, hashtag: string, signal?: AbortSignal): Promise<{ id: number }> {
+  return requestJSON<{ id: number }>(`${enginePath(platform)}/runs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ hashtag }),
@@ -129,38 +155,63 @@ export function startInstagramRun(hashtag: string, signal?: AbortSignal): Promis
   });
 }
 
-export async function fetchInstagramRuns(signal?: AbortSignal): Promise<IGRun[]> {
-  const data = await requestJSON<{ runs: IGRun[] }>('/api/instagram/runs', { signal });
-  return data.runs;
+export async function fetchEngineRuns(platform: EnginePlatform, signal?: AbortSignal): Promise<IGRun[]> {
+  const data = await requestJSON<{ runs: EngineRunPayload[] }>(`${enginePath(platform)}/runs`, { signal });
+  return data.runs.map(engineRun);
 }
 
-export function fetchInstagramRun(runId: number, signal?: AbortSignal): Promise<IGRunDetail> {
-  return requestJSON<IGRunDetail>(`/api/instagram/runs/${runId}`, { signal });
+export async function fetchEngineRun(platform: EnginePlatform, runId: number, signal?: AbortSignal): Promise<IGRunDetail> {
+  const data = await requestJSON<Omit<IGRunDetail, 'run' | 'total' | 'activeOwners'> & {
+    run: EngineRunPayload;
+    total: EngineTotalPayload | null;
+    activeOwners?: IGRunDetail['activeOwners'];
+  }>(`${enginePath(platform)}/runs/${runId}`, { signal });
+  return { ...data, run: engineRun(data.run), total: engineTotal(data.total), activeOwners: data.activeOwners ?? [] };
 }
 
-export function stopInstagramRun(runId: number): Promise<{ id: number }> {
-  return requestJSON<{ id: number }>(`/api/instagram/runs/${runId}/stop`, {
+export function stopEngineRun(platform: EnginePlatform, runId: number): Promise<{ id: number }> {
+  return requestJSON<{ id: number }>(`${enginePath(platform)}/runs/${runId}/stop`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
 }
 
-export function finishInstagramSearch(runId: number): Promise<{ id: number }> {
-  return requestJSON<{ id: number }>(`/api/instagram/runs/${runId}/finish-search`, {
+export function finishEngineSearch(platform: EnginePlatform, runId: number): Promise<{ id: number }> {
+  return requestJSON<{ id: number }>(`${enginePath(platform)}/runs/${runId}/finish-search`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
 }
 
-export function fetchInstagramHashtag(tag: string, signal?: AbortSignal): Promise<IGHashtagOverview> {
-  return requestJSON<IGHashtagOverview>(`/api/instagram/hashtags/${encodeURIComponent(tag)}`, { signal });
+export async function fetchEngineHashtag(
+  platform: EnginePlatform,
+  tag: string,
+  signal?: AbortSignal,
+): Promise<IGHashtagOverview> {
+  const data = await requestJSON<{
+    hashtag: string;
+    total: EngineTotalPayload | null;
+    lastRun: EngineRunPayload | null;
+    activeRun: EngineRunPayload | null;
+  }>(`${enginePath(platform)}/hashtags/${encodeURIComponent(tag)}`, { signal });
+  return {
+    hashtag: data.hashtag,
+    total: engineTotal(data.total),
+    lastRun: data.lastRun && engineRun(data.lastRun),
+    activeRun: data.activeRun && engineRun(data.activeRun),
+  };
 }
 
-export function fetchInstagramHistory(tag: string, signal?: AbortSignal): Promise<IGHashtagHistory> {
-  return requestJSON<IGHashtagHistory>(
-    `/api/instagram/hashtags/${encodeURIComponent(tag)}/history`,
+export async function fetchEngineHistory(
+  platform: EnginePlatform,
+  tag: string,
+  signal?: AbortSignal,
+): Promise<IGHashtagHistory> {
+  const data = await requestJSON<{ hashtag: string; runs: Array<Omit<IGHistoryRun, 'ownersSkipped'> & { ownersSkipped?: number }> }>(
+    `${enginePath(platform)}/hashtags/${encodeURIComponent(tag)}/history`,
     { signal },
   );
+  return { hashtag: data.hashtag, runs: data.runs.map(engineRun) };
 }

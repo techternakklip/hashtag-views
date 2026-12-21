@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,7 +15,6 @@ import (
 	"meta-hashtag-views/internal/exporter"
 	"meta-hashtag-views/internal/parser"
 	"meta-hashtag-views/internal/ratelimit"
-	"meta-hashtag-views/internal/service"
 	"meta-hashtag-views/internal/store"
 	"meta-hashtag-views/internal/tiktok"
 )
@@ -29,21 +27,20 @@ const (
 
 type Handler struct {
 	repo              *store.Repository
-	runner            *service.Runner
 	tiktok            *tiktok.Client
 	limiter           *ratelimit.Limiter
 	enabledPlatforms  []domain.Platform
 	enabledSet        map[domain.Platform]bool
-	allowMockMode     bool
 	tikTokCacheTTL    time.Duration
 	tikTokMinInterval time.Duration
 	nowFn             func() time.Time
 	tikTokPaceMu      sync.Mutex
 	lastTikTokReqAt   time.Time
 	instagram         *InstagramRuns
+	facebook          *FacebookRuns
 }
 
-func NewHandler(repo *store.Repository, runner *service.Runner) *Handler {
+func NewHandler(repo *store.Repository) *Handler {
 	enabled := append([]domain.Platform(nil), domain.AllPlatforms...)
 	enabledSet := make(map[domain.Platform]bool, len(enabled))
 	for _, p := range enabled {
@@ -51,12 +48,10 @@ func NewHandler(repo *store.Repository, runner *service.Runner) *Handler {
 	}
 	return &Handler{
 		repo:              repo,
-		runner:            runner,
 		tiktok:            tiktok.NewClient(""),
 		limiter:           ratelimit.NewLimiter(nil),
 		enabledPlatforms:  enabled,
 		enabledSet:        enabledSet,
-		allowMockMode:     true,
 		tikTokCacheTTL:    defaultTikTokCacheTTL,
 		tikTokMinInterval: defaultTikTokMinInterval,
 		nowFn:             func() time.Time { return time.Now().UTC() },
@@ -120,11 +115,6 @@ func (h *Handler) WithEnabledPlatforms(platforms []string) *Handler {
 	return h
 }
 
-func (h *Handler) WithAllowMockMode(allow bool) *Handler {
-	h.allowMockMode = allow
-	return h
-}
-
 func (h *Handler) isPlatformEnabled(p domain.Platform) bool {
 	return h.enabledSet[p]
 }
@@ -156,9 +146,7 @@ func platformDisplayName(p domain.Platform) string {
 func (h *Handler) Health(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":           "ok",
-		"hasApifyToken":    h.runner.HasApifyToken(),
 		"enabledPlatforms": h.enabledPlatforms,
-		"allowMockMode":    h.allowMockMode,
 		"metricFocus":      "real_video_views",
 		"databaseEngine":   "sqlite",
 		"serverTime":       time.Now().UTC().Format(time.RFC3339),
@@ -272,94 +260,6 @@ func (h *Handler) ListHashtagVideos(w http.ResponseWriter, r *http.Request) {
 		"count":   len(videos),
 		"videos":  videos,
 	})
-}
-
-func (h *Handler) CreateRun(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	var opts domain.RunOptions
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&opts); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("payload JSON tidak valid: %v", err))
-		return
-	}
-
-	if len(opts.Platforms) > 0 {
-		for _, p := range opts.Platforms {
-			normPlat, err := parser.ParsePlatform(string(p))
-			if err != nil {
-				writeError(w, http.StatusBadRequest, err.Error())
-				return
-			}
-			if !h.isPlatformEnabled(normPlat) {
-				writeError(w, http.StatusForbidden, fmt.Sprintf("Platform %s belum tersedia.", platformDisplayName(normPlat)))
-				return
-			}
-		}
-	} else {
-		var enabledMeta []domain.Platform
-		for _, p := range h.enabledPlatforms {
-			if p != domain.PlatformTikTok && p != domain.PlatformInstagram {
-				enabledMeta = append(enabledMeta, p)
-			}
-		}
-		if len(enabledMeta) == 0 {
-			writeError(w, http.StatusForbidden, "Platform Facebook belum tersedia.")
-			return
-		}
-		opts.Platforms = enabledMeta
-	}
-
-	if opts.Mode == domain.ModeMock && !h.allowMockMode {
-		writeError(w, http.StatusForbidden, "Mode simulasi dinonaktifkan di server ini.")
-		return
-	}
-
-	norm, err := h.runner.ValidateAndNormalizeOptions(opts)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	if norm.Mode == domain.ModeLive {
-		for _, plat := range norm.Platforms {
-			allowed, rl := h.limiter.CheckAndConsume(plat)
-			if !allowed {
-				w.Header().Set("Retry-After", strconv.Itoa(rl.RetryAfterSeconds))
-				writeJSON(w, http.StatusTooManyRequests, map[string]any{
-					"error":     fmt.Sprintf("Batas pencarian Live %s tercapai. Tunggu %s sebelum mencari lagi.", plat, ratelimit.FormatDurationID(rl.RetryAfterSeconds)),
-					"rateLimit": rl,
-				})
-				return
-			}
-		}
-	}
-
-	rec, err := h.runner.StartAsync(norm)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusAccepted, rec)
-}
-
-func (h *Handler) GetRun(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, "run id tidak valid")
-		return
-	}
-
-	rec, err := h.repo.GetRunByID(r.Context(), id)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			writeError(w, http.StatusNotFound, "run tidak ditemukan")
-			return
-		}
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membaca status run: %v", err))
-		return
-	}
-	writeJSON(w, http.StatusOK, rec)
 }
 
 type tikTokFetchRequest struct {
@@ -538,8 +438,8 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 	if format == "" {
 		format = "csv"
 	}
-	if format != "csv" && format != "json" {
-		writeError(w, http.StatusBadRequest, "format export harus 'csv' atau 'json'")
+	if format != "csv" && format != "json" && format != "xlsx" {
+		writeError(w, http.StatusBadRequest, "format export harus 'csv', 'xlsx' atau 'json'")
 		return
 	}
 
@@ -553,10 +453,19 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 		fileSuffix = "-" + string(platform)
 	}
 
-	if platform == domain.PlatformTikTok && format == "csv" {
+	if platform == domain.PlatformTikTok && (format == "csv" || format == "xlsx") {
 		snapshots, err := h.repo.ListAggregateSnapshots(r.Context(), domain.PlatformTikTok, tag, 500)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal mengambil riwayat TikTok: %v", err))
+			return
+		}
+		if format == "xlsx" {
+			payload, err := exporter.ToAggregateXLSX(snapshots)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membuat file Excel: %v", err))
+				return
+			}
+			writeXLSX(w, fmt.Sprintf("hashtag-%s%s-views.xlsx", tag, fileSuffix), payload)
 			return
 		}
 		payload, err := exporter.ToAggregateCSV(snapshots)
@@ -584,6 +493,16 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if format == "xlsx" {
+		payload, err := exporter.ToXLSX(videos)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membuat file Excel: %v", err))
+			return
+		}
+		writeXLSX(w, fmt.Sprintf("hashtag-%s%s-views.xlsx", tag, fileSuffix), payload)
+		return
+	}
+
 	if format == "csv" {
 		payload, err := exporter.ToCSV(videos)
 		if err != nil {
@@ -609,6 +528,13 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="hashtag-%s%s-views.json"`, tag, fileSuffix))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(payload)
+}
+
+func writeXLSX(w http.ResponseWriter, filename string, payload []byte) {
+	w.Header().Set("Content-Type", exporter.XLSXContentType)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(payload)
 }

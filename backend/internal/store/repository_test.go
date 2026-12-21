@@ -180,15 +180,20 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 		t.Fatalf("unexpected FB breakdown: %+v", fbStats)
 	}
 
+	// Apify Facebook rows are archived: still in the all-platform list, no
+	// longer in the Facebook list (that one reads our own engine's tables).
 	fbVideos, err := repo.ListHashtagVideos(ctx, "gta", domain.VideoQueryOptions{
-		Platform: "facebook",
-		Sort:     "views_desc",
+		Sort: "views_desc",
 	})
 	if err != nil {
 		t.Fatalf("ListHashtagVideos failed: %v", err)
 	}
 	if len(fbVideos) != 4 || fbVideos[0].VideoID != "fb_10" || fbVideos[3].ViewsCount != nil {
 		t.Fatalf("unexpected FB videos ordering: %+v", fbVideos)
+	}
+	engineVideos, err := repo.ListHashtagVideos(ctx, "gta", domain.VideoQueryOptions{Platform: "facebook"})
+	if err != nil || len(engineVideos) != 0 {
+		t.Fatalf("Facebook list = %+v %v, want empty: archived Apify rows are not in it", engineVideos, err)
 	}
 
 	tracked, err := repo.ListTrackedHashtags(ctx)
@@ -203,11 +208,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetHashtagSummaryByPlatform(fb) failed: %v", err)
 	}
-	if fbOnly.GrandTotalViews != 2500 || fbOnly.TotalVideos != 4 || fbOnly.VideosMissingViews != 1 {
+	// The Facebook summary reads our own engine's tables now; the Apify rows
+	// above are archived and only in the all-platform summary.
+	if fbOnly.GrandTotalViews != 0 || fbOnly.TotalVideos != 0 || fbOnly.Disclaimer != FBSummaryDisclaimer {
 		t.Fatalf("unexpected FB-only summary: %+v", fbOnly)
-	}
-	if fbOnly.DeltaViews == nil || *fbOnly.DeltaViews != 1000 || fbOnly.DeltaVideos == nil || *fbOnly.DeltaVideos != 1 {
-		t.Fatalf("unexpected FB-only delta: views=%v videos=%v", fbOnly.DeltaViews, fbOnly.DeltaVideos)
 	}
 }
 

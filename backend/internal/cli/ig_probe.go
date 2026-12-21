@@ -215,6 +215,8 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 		return fmt.Errorf("the run ended on an error of ours, nothing above is a total: %w", runErr)
 	case result.StopReason.IsBlock():
 		return fmt.Errorf("stopped: Instagram answered %s. %s", result.StopReason, igSignInAdvice(result.StopReason))
+	case result.StopReason == igdomain.StopServerError:
+		return fmt.Errorf("stopped: Instagram answered HTTP 5xx twice in a row. The network is fine; open Instagram as the dummy account in a browser: if it loads, copy a fresh Cookie header into IG_SESSION_COOKIE, otherwise Instagram is down, try later")
 	case result.Stopped():
 		return fmt.Errorf("stopped: %s", result.StopReason)
 	}

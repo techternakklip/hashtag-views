@@ -273,6 +273,8 @@ func stopReasonFor(err error) (igdomain.StopReason, bool) {
 		return igdomain.StopLimitReached, true
 	case errors.Is(err, instagram.ErrUnreachable):
 		return igdomain.StopUnreachable, true
+	case errors.Is(err, instagram.ErrServerError):
+		return igdomain.StopServerError, true
 	case errors.Is(err, instagram.ErrStopRequested):
 		return igdomain.StopCancelled, true
 	default:

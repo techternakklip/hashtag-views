@@ -1,19 +1,38 @@
 import { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
-import type { IGTotalReel } from '../../types';
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import type { EnginePlatform, IGTotalReel } from '../../types';
+import { ownerText, viewsText } from '../../utils/engine';
 import { formatDateTime, formatNumber } from '../../utils/format';
-import { IG_LEFT_OUT_LABELS } from '../../utils/instagramText';
+import { leftOutLabel, reelStatusText } from '../../utils/instagramText';
 
-function statusLabel(status: string): string {
-  return status === 'counted' ? 'Terbaca' : (IG_LEFT_OUT_LABELS[status] ?? status);
-}
+export const REELS_PER_PAGE = 25;
 
-export function InstagramReels({ reels, detailed }: { reels: IGTotalReel[]; detailed: boolean }) {
+const pageButtonCls =
+  'glass-button-muted inline-flex items-center gap-1 rounded-full px-3 py-1.5 disabled:cursor-not-allowed disabled:opacity-40';
+
+export function InstagramReels({
+  reels,
+  detailed,
+  platform = 'instagram',
+  rounded = false,
+}: {
+  reels: IGTotalReel[];
+  detailed: boolean;
+  platform?: EnginePlatform;
+  rounded?: boolean;
+}) {
+  const statusLabel = (status: string) => (status === 'counted' ? 'Terbaca' : leftOutLabel(status, platform));
   const [filter, setFilter] = useState('');
+  const [page, setPage] = useState(1);
   const counts = new Map<string, number>();
   for (const reel of reels) counts.set(reel.status, (counts.get(reel.status) ?? 0) + 1);
   const activeFilter = counts.has(filter) ? filter : '';
-  const visible = activeFilter ? reels.filter((reel) => reel.status === activeFilter) : reels;
+  const filtered = activeFilter ? reels.filter((reel) => reel.status === activeFilter) : reels;
+  const pages = Math.max(1, Math.ceil(filtered.length / REELS_PER_PAGE));
+  // The list can shrink when it reloads: never stay past its last page.
+  const current = Math.min(page, pages);
+  const first = (current - 1) * REELS_PER_PAGE;
+  const visible = filtered.slice(first, first + REELS_PER_PAGE);
 
   return (
     <details open={detailed} className="glass-card overflow-hidden rounded-[28px]">
@@ -26,7 +45,10 @@ export function InstagramReels({ reels, detailed }: { reels: IGTotalReel[]; deta
           <select
             className="glass-surface rounded-full px-3 py-1.5 text-zinc-900"
             value={activeFilter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="">Semua status</option>
             {Array.from(counts, ([status, count]) => (
@@ -47,23 +69,50 @@ export function InstagramReels({ reels, detailed }: { reels: IGTotalReel[]; deta
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 break-all font-medium text-zinc-900 hover:underline"
               >
-                {reel.ownerUsername ? `@${reel.ownerUsername}` : reel.code}
+                {reel.ownerUsername ? ownerText(platform, reel.ownerUsername) : reel.code}
                 <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
               </a>
               {reel.caption && <p className="mt-1 line-clamp-2 break-words text-zinc-600">{reel.caption}</p>}
             </div>
             <div className="text-right">
               <p className="font-medium tabular-nums text-zinc-950">
-                {reel.views === null ? 'Views belum terbaca' : `${formatNumber(reel.views)} views`}
+                {reel.views === null ? 'Views belum terbaca' : `${viewsText(reel.views, rounded, formatNumber)} views`}
               </p>
-              <p className="mt-1 text-zinc-600">{statusLabel(reel.status)}</p>
-              {reel.views !== null && reel.status !== 'counted' && (
-                <p className="text-zinc-500">Views terakhir · {formatDateTime(reel.countedAt)}</p>
-              )}
+              {reel.viewsLabel && rounded && <p className="text-zinc-500">{reel.viewsLabel} di Facebook</p>}
+              {(() => {
+                const text = reelStatusText(reel, formatDateTime(reel.countedAt), platform);
+                return (
+                  <>
+                    <p className="mt-1 text-zinc-600">{text.status}</p>
+                    {text.note && <p className="text-zinc-500">{text.note}</p>}
+                  </>
+                );
+              })()}
             </div>
           </li>
         ))}
       </ul>
+      {pages > 1 && (
+        <nav
+          aria-label="Halaman daftar Reels"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-900/[0.06] px-6 py-3 text-xs text-zinc-600"
+        >
+          <span className="tabular-nums">
+            {formatNumber(first + 1)}–{formatNumber(first + visible.length)} dari {formatNumber(filtered.length)} Reels
+          </span>
+          <div className="flex items-center gap-2">
+            <button type="button" className={pageButtonCls} disabled={current === 1} onClick={() => setPage(current - 1)}>
+              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Sebelumnya
+            </button>
+            <span className="tabular-nums">Halaman {formatNumber(current)} dari {formatNumber(pages)}</span>
+            <button type="button" className={pageButtonCls} disabled={current === pages} onClick={() => setPage(current + 1)}>
+              Berikutnya
+              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </nav>
+      )}
     </details>
   );
 }

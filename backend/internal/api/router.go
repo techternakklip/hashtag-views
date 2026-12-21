@@ -28,8 +28,6 @@ func NewRouter(h *Handler, opts RouterOptions) http.Handler {
 	mux.HandleFunc("GET /api/hashtags/{tag}/summary", h.GetHashtagSummary)
 	mux.HandleFunc("GET /api/hashtags/{tag}/videos", h.ListHashtagVideos)
 	mux.HandleFunc("GET /api/hashtags/{tag}/export", h.ExportHashtag)
-	mux.HandleFunc("POST /api/runs", h.CreateRun)
-	mux.HandleFunc("GET /api/runs/{id}", h.GetRun)
 	mux.HandleFunc("POST /api/tiktok/fetch", h.FetchTikTokHashtag)
 	mux.HandleFunc("POST /api/instagram/runs", h.StartIGRun)
 	mux.HandleFunc("GET /api/instagram/runs", h.ListIGRuns)
@@ -38,6 +36,13 @@ func NewRouter(h *Handler, opts RouterOptions) http.Handler {
 	mux.HandleFunc("POST /api/instagram/runs/{id}/finish-search", h.FinishIGSearch)
 	mux.HandleFunc("GET /api/instagram/hashtags/{tag}", h.GetIGHashtag)
 	mux.HandleFunc("GET /api/instagram/hashtags/{tag}/history", h.GetIGHashtagHistory)
+	mux.HandleFunc("POST /api/facebook/runs", h.StartFBRun)
+	mux.HandleFunc("GET /api/facebook/runs", h.ListFBRuns)
+	mux.HandleFunc("GET /api/facebook/runs/{id}", h.GetFBRun)
+	mux.HandleFunc("POST /api/facebook/runs/{id}/stop", h.StopFBRun)
+	mux.HandleFunc("POST /api/facebook/runs/{id}/finish-search", h.FinishFBSearch)
+	mux.HandleFunc("GET /api/facebook/hashtags/{tag}", h.GetFBHashtag)
+	mux.HandleFunc("GET /api/facebook/hashtags/{tag}/history", h.GetFBHashtagHistory)
 
 	if opts.FrontendDistDir != "" && hasIndexHTML(opts.FrontendDistDir) {
 		mux.Handle("/", spaFileHandler(opts.FrontendDistDir))

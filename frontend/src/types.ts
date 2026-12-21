@@ -1,4 +1,7 @@
 export type Platform = 'instagram' | 'facebook' | 'tiktok';
+
+/** Platforms counted by our own engine (runs, owners, Reels tabs), not by Apify. */
+export type EnginePlatform = 'instagram' | 'facebook';
 export type RunMode = 'live' | 'mock' | 'direct';
 export type RunStatus = 'running' | 'completed' | 'partial' | 'failed';
 
@@ -24,21 +27,11 @@ export interface RateLimitsResponse {
 
 export interface HealthResponse {
   status: string;
-  hasApifyToken: boolean;
   enabledPlatforms?: Platform[];
-  allowMockMode?: boolean;
   metricFocus: string;
   databaseEngine: string;
   serverTime?: string;
   rateLimits?: Record<Platform, RateLimitStatus>;
-}
-
-export interface RunOptions {
-  hashtag: string;
-  platforms: Platform[];
-  limit: number;
-  mode: RunMode;
-  enrichFb: boolean;
 }
 
 export interface RunRecord {
@@ -90,24 +83,6 @@ export interface TikTokFetchResponse {
   cacheExpiresAt?: string;
 }
 
-export interface VideoViewRow {
-  platform: Platform;
-  hashtag: string;
-  videoId: string;
-  permalink: string;
-  authorName: string;
-  caption: string;
-  mediaType: string;
-  publishedAt: string;
-  viewsCount: number | null;
-  viewsSource: string;
-  likesCount: number | null;
-  commentsCount: number | null;
-  firstSeenAt: string;
-  lastSeenAt: string;
-  lastFetchedAt: string;
-}
-
 export interface TrackedHashtag {
   hashtag: string;
   grandTotalViews: number;
@@ -132,6 +107,7 @@ export type IGStopReason =
   | 'unrecognized_response'
   | 'limit_reached'
   | 'unreachable'
+  | 'server_error'
   | 'cancelled'
   | 'cooldown';
 
@@ -183,6 +159,8 @@ export interface IGTotalReel {
   caption: string;
   takenAt: string;
   views: number | null;
+  /** Facebook only: the rounded label Facebook showed ("229K"). */
+  viewsLabel?: string | null;
   countedAt: string | null;
   status: string;
   checkedAt: string;
@@ -194,6 +172,8 @@ export interface IGTotal {
   hashtag: string;
   at: string;
   totalViews: number;
+  /** Facebook: every count is rounded by Facebook, so the total is shown with "≈". */
+  rounded?: boolean;
   counted: number;
   stale: number;
   leftOut: Record<string, number>;

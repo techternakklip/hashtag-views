@@ -1,120 +1,89 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Loader2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useState } from 'react';
+import { AlertCircle, X } from 'lucide-react';
 import { InstagramResults } from './components/instagram/InstagramResults';
 import { InstagramRunPanel } from './components/instagram/InstagramRunPanel';
 import { ResultSummary } from './components/ResultSummary';
 import { RunHistory } from './components/RunHistory';
 import { SearchHeader, type ViewMode } from './components/SearchHeader';
-import { SegmentedControl, type SegmentOption } from './components/SegmentedControl';
-import { VideoList } from './components/VideoList';
 import { useHashtagTracker } from './hooks/useHashtagTracker';
 import { useInstagramRun } from './hooks/useInstagramRun';
-import { formatPlatformLabel } from './utils/format';
-
-type DetailTab = 'videos' | 'history';
+import type { EnginePlatform } from './types';
+import { isEnginePlatform } from './utils/engine';
 
 export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('simple');
-  const [showSimpleVideos, setShowSimpleVideos] = useState(false);
-  const [detailTab, setDetailTab] = useState<DetailTab>('videos');
-  const [instagramRevision, setInstagramRevision] = useState(0);
+  const [engineRevision, setEngineRevision] = useState(0);
 
   const {
     enabledPlatforms,
-    allowMockMode,
     isBootstrapping,
     activePlatform,
     displayedPlatform,
     isPlatformFading,
     selectPlatform,
-    health,
     trackedTags,
     selectedTag,
     summary,
-    videos,
-    videosLoading,
-    searchQuery,
-    setSearchQuery,
-    sortBy,
-    setSortBy,
-    activeRun,
     isSubmitting,
     errorMsg,
     activeRateLimit,
     cooldownSeconds,
     resetSeconds,
-    startRun,
     fetchTikTok,
     selectTag,
-    refreshInstagramTags,
+    refreshEngineTags,
     clearError,
   } = useHashtagTracker();
 
-  const showInstagram = displayedPlatform === 'instagram';
-  const instagramSelected = showInstagram && activePlatform === 'instagram' && !isBootstrapping;
-  const instagram = useInstagramRun(instagramSelected, () => {
-    setInstagramRevision((revision) => revision + 1);
-  });
-  const instagramRunId = instagram.detail?.run.id;
-  const instagramRunTag = instagram.detail?.run.hashtag;
-  const instagramHistoryKey = selectedTag === instagramRunTag
-    ? `${instagramRevision}:${instagramRunId}:${instagram.status}`
-    : String(instagramRevision);
+  const showEngine = isEnginePlatform(displayedPlatform);
+  const enginePlatform: EnginePlatform = displayedPlatform === 'facebook' ? 'facebook' : 'instagram';
+  const engineReady = showEngine && activePlatform === displayedPlatform && !isBootstrapping;
+  const bumpEngineRevision = () => setEngineRevision((revision) => revision + 1);
+  // One hook per engine platform, so switching tabs never mixes their runs.
+  const instagramEngine = useInstagramRun(engineReady && enginePlatform === 'instagram', bumpEngineRevision, 'instagram');
+  const facebookEngine = useInstagramRun(engineReady && enginePlatform === 'facebook', bumpEngineRevision, 'facebook');
+  const engine = enginePlatform === 'facebook' ? facebookEngine : instagramEngine;
+  const engineRunId = engine.detail?.run.id;
+  const engineRunTag = engine.detail?.run.hashtag;
+  const engineHistoryKey = selectedTag === engineRunTag
+    ? `${engineRevision}:${engineRunId}:${engine.status}`
+    : String(engineRevision);
+
+  // A layout effect, so a run that is just started or restored never paints
+  // one frame as if another hashtag were picked (its panel would flicker).
+  useLayoutEffect(() => {
+    if (engineReady && engineRunId && engineRunTag) selectTag(engineRunTag);
+  }, [engineReady, engineRunId, engineRunTag, selectTag]);
 
   useEffect(() => {
-    if (instagramSelected && instagramRunId && instagramRunTag) selectTag(instagramRunTag);
-  }, [instagramSelected, instagramRunId, instagramRunTag, selectTag]);
+    if (engineReady && engineRunId !== undefined) void refreshEngineTags(enginePlatform);
+  }, [engineReady, enginePlatform, engineRunId, engineRevision, refreshEngineTags]);
 
-  useEffect(() => {
-    if (instagramSelected && instagramRunId !== undefined) void refreshInstagramTags();
-  }, [instagramSelected, instagramRunId, instagramRevision, refreshInstagramTags]);
-
-  const startInstagram = (tag: string) => {
-    if ((instagram.status === 'queued' || instagram.status === 'running') &&
-        instagramRunTag === tag.toLowerCase()) {
-      selectTag(instagramRunTag);
+  const startEngine = (tag: string) => {
+    if ((engine.status === 'queued' || engine.status === 'running') &&
+        engineRunTag === tag.toLowerCase()) {
+      selectTag(engineRunTag);
       return;
     }
-    void instagram.start(tag);
+    void engine.start(tag);
   };
 
-  const topVideoViews = useMemo(() => {
-    let maxVal: number | null = null;
-    for (const v of videos) {
-      if (v.viewsCount !== null && (maxVal === null || v.viewsCount > maxVal)) {
-        maxVal = v.viewsCount;
-      }
-    }
-    return maxVal;
-  }, [videos]);
+  // Picking a hashtag also moves the run panel to that hashtag's run when it
+  // is queued or running: several runs can be running at once.
+  const pickTag = (tag: string) => {
+    selectTag(tag);
+    if (activePlatform === 'facebook') facebookEngine.follow(tag);
+    else if (activePlatform === 'instagram') instagramEngine.follow(tag);
+  };
 
-  const detailTabOptions = useMemo<SegmentOption<DetailTab>[]>(() => {
-    const totalVideos = summary?.totalVideos ?? 0;
-    const totalRuns = summary?.runHistory.length ?? 0;
-    return [
-      {
-        value: 'videos',
-        label: (
-          <>
-            Daftar Video
-            <span className="tabular-nums text-[11px] text-zinc-400">{totalVideos}</span>
-          </>
-        ),
-      },
-      {
-        value: 'history',
-        label: (
-          <>
-            Riwayat Pengecekan
-            <span className="tabular-nums text-[11px] text-zinc-400">{totalRuns}</span>
-          </>
-        ),
-      },
-    ];
-  }, [summary?.totalVideos, summary?.runHistory.length]);
+  // The run panel belongs to the run's hashtag: picking another chip hides it,
+  // while the run goes on and picking its chip again shows it.
+  const showRunPanel = !engineRunTag || !selectedTag || selectedTag === engineRunTag;
 
-  const platformLabel = formatPlatformLabel(activePlatform);
-  const isDetailed = viewMode === 'detailed';
+  // Instagram and Facebook always use the compact view (the narrow page): there
+  // the full view only widened it. TikTok keeps the person's choice.
+  const shownViewMode: ViewMode = isEnginePlatform(displayedPlatform) ? 'simple' : viewMode;
+  const isDetailed = shownViewMode === 'detailed';
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-[#EEF2F7] px-4 py-10 text-zinc-950 sm:py-12">
@@ -160,44 +129,25 @@ export function App() {
         >
           <SearchHeader
             enabledPlatforms={enabledPlatforms}
-            allowMockMode={allowMockMode}
             activePlatform={activePlatform}
             displayedPlatform={displayedPlatform}
             isPlatformFading={isPlatformFading}
-            viewMode={viewMode}
-            hasApifyToken={health?.hasApifyToken ?? false}
-            isSubmitting={activePlatform === 'instagram' ? instagram.status === 'starting' : isSubmitting}
+            viewMode={shownViewMode}
+            showViewMode={!isEnginePlatform(activePlatform)}
+            isSubmitting={isEnginePlatform(activePlatform)
+              ? (activePlatform === 'facebook' ? facebookEngine : instagramEngine).status === 'starting'
+              : isSubmitting}
             selectedTag={selectedTag}
             trackedTags={trackedTags}
             rateLimit={activeRateLimit}
             cooldownSeconds={cooldownSeconds}
             resetSeconds={resetSeconds}
-            onSelectPlatform={(p) => {
-              setShowSimpleVideos(false);
-              setDetailTab('videos');
-              selectPlatform(p);
-            }}
+            onSelectPlatform={selectPlatform}
             onChangeViewMode={setViewMode}
-            onSelectTag={(tag) => {
-              setShowSimpleVideos(false);
-              selectTag(tag);
-            }}
-            onSubmit={startRun}
-            onStartInstagram={startInstagram}
+            onSelectTag={pickTag}
+            onStartEngine={startEngine}
             onFetchTikTok={fetchTikTok}
           />
-
-        {!showInstagram && activeRun?.status === 'running' && activeRun.platforms.includes(activePlatform) && (
-          <div
-            aria-live="polite"
-            className="animate-panel-in glass-surface flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-xs text-zinc-700"
-          >
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-600" />
-            <span>
-              Menghitung total views <strong>#{activeRun.hashtag}</strong> di {platformLabel}...
-            </span>
-          </div>
-        )}
 
         {errorMsg && (
           <div className="animate-panel-in glass-alert-error flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-rose-800">
@@ -221,112 +171,58 @@ export function App() {
             isPlatformFading ? 'platform-fade-out' : 'platform-fade-in'
           }`}
         >
-          {showInstagram ? (
+          {showEngine ? (
             <>
-              <InstagramRunPanel
-                status={instagram.status}
-                detail={instagram.detail}
-                errorMsg={instagram.errorMsg}
-                stopStatus={instagram.stopStatus}
-                finishSearchState={instagram.finishSearchState}
-                onStop={instagram.stop}
-                onFinishSearch={instagram.finishSearch}
-                onRestart={startInstagram}
-                onRetry={instagram.retry}
-                onDismiss={instagram.dismiss}
-              />
+              {showRunPanel && <InstagramRunPanel
+                key={enginePlatform}
+                platform={enginePlatform}
+                status={engine.status}
+                detail={engine.detail}
+                errorMsg={engine.errorMsg}
+                stopStatus={engine.stopStatus}
+                finishSearchState={engine.finishSearchState}
+                onStop={engine.stop}
+                onFinishSearch={engine.finishSearch}
+                onRestart={startEngine}
+                onRetry={engine.retry}
+                onDismiss={engine.dismiss}
+              />}
               {selectedTag && (
                 <InstagramResults
-                  key={selectedTag}
+                  key={`${enginePlatform}:${selectedTag}`}
+                  platform={enginePlatform}
                   tag={selectedTag}
                   detailed={isDetailed}
-                  reloadKey={instagramRevision}
-                  historyKey={instagramHistoryKey}
-                  showTotal={instagram.status !== 'succeeded' || selectedTag !== instagramRunTag}
+                  reloadKey={engineRevision}
+                  historyKey={engineHistoryKey}
+                  showTotal={engine.status !== 'succeeded' || selectedTag !== engineRunTag}
                   onMonitor={(id) => {
-                    if (instagram.status !== 'starting' && (id !== instagramRunId || instagram.status === 'error')) {
-                      instagram.monitor(id);
+                    if (engine.status !== 'starting' && (id !== engineRunId || engine.status === 'error')) {
+                      engine.monitor(id);
                     }
                   }}
                 />
               )}
             </>
           ) : summary && (
+            // TikTok: an aggregate count, with its check history in the detailed view.
             <div key={viewMode} className="animate-fade-in space-y-4">
               <ResultSummary
                 key={`${displayedPlatform}:${viewMode}`}
                 activePlatform={displayedPlatform}
                 viewMode={viewMode}
                 summary={summary}
-                topVideoViews={topVideoViews}
-                showSimpleVideos={showSimpleVideos}
-                onToggleSimpleVideos={() => setShowSimpleVideos((v) => !v)}
                 isRefreshing={isSubmitting}
                 isCoolingDown={cooldownSeconds > 0}
                 onRefreshTikTok={(tag) => fetchTikTok(tag, true)}
               />
 
-              {!isDetailed && !summary.isAggregateOnly && (
-                <div
-                  className={`ease-smooth grid transition-[grid-template-rows,opacity,margin] duration-300 ${
-                    showSimpleVideos
-                      ? 'mt-4 grid-rows-[1fr] opacity-100'
-                      : 'pointer-events-none !mt-0 grid-rows-[0fr] opacity-0'
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <VideoList
-                      viewMode="simple"
-                      videos={videos}
-                      loading={videosLoading}
-                      searchQuery={searchQuery}
-                      sortBy={sortBy}
-                      onSearchQueryChange={setSearchQuery}
-                      onSortByChange={setSortBy}
-                    />
-                  </div>
-                </div>
-              )}
-
               {isDetailed && (
                 <section className="glass-card overflow-hidden rounded-[28px]">
-                  {summary.isAggregateOnly ? (
-                    <>
-                      <div className="border-b border-zinc-900/[0.06] px-6 py-3.5">
-                        <span className="text-xs font-medium text-zinc-700">Riwayat Pengecekan</span>
-                      </div>
-                      <RunHistory runs={summary.runHistory} showMode={false} />
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between border-b border-zinc-900/[0.06] px-6 py-3">
-                        <SegmentedControl
-                          role="tablist"
-                          ariaLabel="Detail hasil pengecekan"
-                          value={detailTab}
-                          options={detailTabOptions}
-                          onChange={setDetailTab}
-                          size="xs"
-                        />
-                      </div>
-
-                      <div key={detailTab} className="animate-fade-in">
-                        {detailTab === 'videos' ? (
-                          <VideoList
-                            viewMode="detailed"
-                            videos={videos}
-                            loading={videosLoading}
-                            searchQuery={searchQuery}
-                            sortBy={sortBy}
-                            onSearchQueryChange={setSearchQuery}
-                            onSortByChange={setSortBy}
-                          />
-                        ) : (
-                          <RunHistory runs={summary.runHistory} />
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <div className="border-b border-zinc-900/[0.06] px-6 py-3.5">
+                    <span className="text-xs font-medium text-zinc-700">Riwayat Pengecekan</span>
+                  </div>
+                  <RunHistory runs={summary.runHistory} />
                 </section>
               )}
             </div>

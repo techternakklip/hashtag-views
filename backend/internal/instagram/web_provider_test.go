@@ -363,7 +363,7 @@ func TestAServerErrorIsRetriedOnceAfterThirtySeconds(t *testing.T) {
 	}
 }
 
-func TestTwoServerErrorsInARowStopTheRunAsUnreachable(t *testing.T) {
+func TestTwoServerErrorsInARowStopTheRunAsServerError(t *testing.T) {
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
@@ -374,8 +374,8 @@ func TestTwoServerErrorsInARowStopTheRunAsUnreachable(t *testing.T) {
 
 	_, err := c.NewRun().SearchHashtag(context.Background(), "cars", "")
 
-	if !errors.Is(err, ErrUnreachable) {
-		t.Errorf("error = %v, want ErrUnreachable", err)
+	if !errors.Is(err, ErrServerError) || errors.Is(err, ErrUnreachable) {
+		t.Errorf("error = %v, want ErrServerError (Instagram answered), not ErrUnreachable", err)
 	}
 	if hits.Load() != 2 {
 		t.Errorf("requests = %d, want 2", hits.Load())
@@ -643,7 +643,32 @@ func TestARetryWaitDoesNotHoldUpOtherRequests(t *testing.T) {
 	}
 }
 
-func TestOnlyOneRequestIsInFlightAcrossRunsWhenTheConcurrencyIsOne(t *testing.T) {
+func TestEachRunHasItsOwnSlotsSoRunsSideBySideKeepTheirSpeed(t *testing.T) {
+	server, counter, hits := slowServer(t, 150*time.Millisecond)
+	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 2 })
+
+	var wg sync.WaitGroup
+	for range 2 {
+		run := c.NewRun()
+		for range 2 {
+			wg.Go(func() {
+				if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+	}
+	wg.Wait()
+
+	if most := counter.most.Load(); most != 4 {
+		t.Errorf("at most %d requests were in flight for 2 runs of 2 slots each, want 4", most)
+	}
+	if hits.Load() != 4 {
+		t.Errorf("requests = %d, want 4", hits.Load())
+	}
+}
+
+func TestOneRunWithOneSlotSendsOneRequestAtATime(t *testing.T) {
 	server, counter, _ := slowServer(t, 20*time.Millisecond)
 	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 1 })
 	var clockMu sync.Mutex
@@ -659,19 +684,15 @@ func TestOnlyOneRequestIsInFlightAcrossRunsWhenTheConcurrencyIsOne(t *testing.T)
 		return c.clock
 	}
 
-	var wg sync.WaitGroup
-	for range 4 {
-		run := c.NewRun()
-		wg.Go(func() {
-			if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
-				t.Error(err)
-			}
-		})
-	}
-	wg.Wait()
+	run := c.NewRun()
+	inParallel(4, func() {
+		if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
+			t.Error(err)
+		}
+	})
 
 	if most := counter.most.Load(); most != 1 {
-		t.Errorf("at most %d requests were in flight, want 1", most)
+		t.Errorf("at most %d requests of one run were in flight, want 1", most)
 	}
 }
 

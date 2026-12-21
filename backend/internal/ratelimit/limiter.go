@@ -52,12 +52,6 @@ func DefaultPolicies() map[domain.Platform]Policy {
 			DefaultCooldown: 5 * time.Minute,
 			Note:            "Tanpa batas lokal; cooldown aktif hanya jika TikTok membatasi (HTTP 429)",
 		},
-		domain.PlatformFacebook: {
-			Limit:           20,
-			Window:          60 * time.Minute,
-			DefaultCooldown: 5 * time.Minute,
-			Note:            "Batas aman penarikan Live Facebook",
-		},
 	}
 }
 
