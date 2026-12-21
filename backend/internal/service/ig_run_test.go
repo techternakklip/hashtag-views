@@ -22,7 +22,7 @@ const tag = "cars"
 var (
 	adelheid = instagram.Owner{ID: "1945400178", Username: "adelheid_dagoat"}
 	prince   = instagram.Owner{ID: "9785350534", Username: "prince_flackoo"}
-	limits   = engine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10, StopSearchAfterEmptyPages: 5}
+	limits   = engine.Limits{StopSearchAfterEmptyPages: 5}
 )
 
 type searchItem struct {
@@ -66,13 +66,13 @@ type world struct {
 	p      *instagram.FixtureProvider
 	runner *service.IGRunner
 
-	unlimitedProviders []bool
+	providersMade int
 }
 
 func newWorld(t *testing.T) *world {
 	w := &world{t: t, repo: openMigrated(t)}
-	w.runner = service.NewIGRunner(w.repo, func(unlimited bool) service.IGRunProvider {
-		w.unlimitedProviders = append(w.unlimitedProviders, unlimited)
+	w.runner = service.NewIGRunner(w.repo, func() service.IGRunProvider {
+		w.providersMade++
 		return w.p
 	}, limits)
 	return w
@@ -88,7 +88,7 @@ func (w *world) instagram(search []byte, princeTab string) {
 
 func (w *world) start(hashtag string) int64 {
 	w.t.Helper()
-	id, err := service.StartIGRun(context.Background(), w.repo, hashtag, false, time.Now())
+	id, err := service.StartIGRun(context.Background(), w.repo, hashtag, time.Now())
 	if err != nil {
 		w.t.Fatalf("start run: %v", err)
 	}
@@ -261,7 +261,7 @@ func TestTheSameHashtagCannotBeQueuedTwice(t *testing.T) {
 	w := newWorld(t)
 	w.start("cars")
 
-	_, err := service.StartIGRun(context.Background(), w.repo, "#CARS", false, time.Now())
+	_, err := service.StartIGRun(context.Background(), w.repo, "#CARS", time.Now())
 
 	if service.IGErrorKindOf(err) != service.IGConflict {
 		t.Errorf("error = %v, want a conflict", err)
@@ -271,7 +271,7 @@ func TestTheSameHashtagCannotBeQueuedTwice(t *testing.T) {
 func TestAHashtagThatIsNotOneIsRefused(t *testing.T) {
 	w := newWorld(t)
 
-	_, err := service.StartIGRun(context.Background(), w.repo, "star wars", false, time.Now())
+	_, err := service.StartIGRun(context.Background(), w.repo, "star wars", time.Now())
 
 	if service.IGErrorKindOf(err) != service.IGBadRequest {
 		t.Errorf("error = %v, want bad request", err)

@@ -18,18 +18,15 @@ type StopReason string
 const (
 	StopLoginRequired        StopReason = "login_required"
 	StopCheckpoint           StopReason = "checkpoint"
-	StopLoginFailed          StopReason = "login_failed"
-	StopTwoFactorRequired    StopReason = "two_factor_required"
 	StopRateLimited          StopReason = "rate_limited"
 	StopUnrecognizedResponse StopReason = "unrecognized_response"
-	StopLimitReached         StopReason = "limit_reached"
 	StopUnreachable          StopReason = "unreachable"
 	StopCancelled            StopReason = "cancelled"
 )
 
 func (r StopReason) IsBlock() bool {
 	switch r {
-	case StopLoginRequired, StopCheckpoint, StopLoginFailed, StopTwoFactorRequired, StopRateLimited, StopUnrecognizedResponse:
+	case StopLoginRequired, StopCheckpoint, StopRateLimited, StopUnrecognizedResponse:
 		return true
 	default:
 		return false
@@ -38,8 +35,6 @@ func (r StopReason) IsBlock() bool {
 
 func (r StopReason) UncheckedReelStatus() ReelStatus {
 	switch {
-	case r == StopLimitReached:
-		return ReelLimitReached
 	case r == StopCancelled:
 		return ReelCancelled
 	case r.IsBlock():

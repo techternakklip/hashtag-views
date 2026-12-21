@@ -22,7 +22,7 @@ const readyConfig = `{
   "search": {"doc_id": "111", "friendly_name": "Search", "variables": {"data": {"query": "#{{tag}}"}, "after": "{{cursor}}"}},
   "profile_reels": {"doc_id": "222", "friendly_name": "Reels", "variables": {"data": {"target_user_id": "{{user_id}}"}, "after": "{{cursor}}"}},
   "pacing": {"concurrency": 3, "retry_after_seconds": 30, "timeout_seconds": 20},
-  "limits": {"max_search_pages": 5, "max_owners_per_run": 40, "max_profile_pages": 10, "max_requests_per_run": 200, "max_requests_per_day": 400, "stop_search_after_empty_pages": 5, "stop_profile_after_empty_pages": 25}
+  "limits": {"stop_search_after_empty_pages": 5, "stop_profile_after_empty_pages": 25}
 }`
 
 const cookie = "csrftoken=abc; sessionid=1%3Axyz; ds_user_id=17841400000000001"
@@ -49,41 +49,33 @@ func TestLoadInstagramReadsTheFileAndTheCookie(t *testing.T) {
 	if cfg.Web.RetryAfter != 30*time.Second || cfg.Web.Timeout != 20*time.Second || cfg.Web.Concurrency != 3 {
 		t.Errorf("pacing = %v %v concurrency %d", cfg.Web.RetryAfter, cfg.Web.Timeout, cfg.Web.Concurrency)
 	}
-	if cfg.Limits.MaxSearchPages != 5 || cfg.Limits.MaxOwnersPerRun != 40 || cfg.Limits.MaxProfilePages != 10 ||
-		cfg.Limits.StopSearchAfterEmptyPages != 5 || cfg.Limits.StopProfileAfterEmptyPages != 25 || cfg.Limits.OwnerWorkers != 3 {
+	if cfg.Limits.StopSearchAfterEmptyPages != 5 || cfg.Limits.StopProfileAfterEmptyPages != 25 || cfg.Limits.OwnerWorkers != 3 {
 		t.Errorf("limits = %+v", cfg.Limits)
-	}
-	if cfg.Web.MaxRequestsPerRun != 200 || cfg.Web.MaxRequestsPerDay != 400 {
-		t.Errorf("caps = %d %d", cfg.Web.MaxRequestsPerRun, cfg.Web.MaxRequestsPerDay)
 	}
 }
 
-func TestTheCheckedInConfigEnablesUnlimitedRuns(t *testing.T) {
-	const path = "../../../config/instagram.json"
-	cfg, err := LoadInstagram(path, envOf(session))
+func TestTheCheckedInConfigLoadsWithItsStopRules(t *testing.T) {
+	cfg, err := LoadInstagram("../../../config/instagram.json", envOf(session))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if !cfg.Unlimited {
-		t.Errorf("unlimited=%v, want true", cfg.Unlimited)
-	}
-	if unlimited := cfg.Limits.Unlimited(); unlimited.StopSearchAfterEmptyPages != 10 || unlimited.StopProfileAfterEmptyPages != 25 ||
-		unlimited.OwnerWorkers != 3 {
-		t.Errorf("unlimited limits = %+v, want search to stop after 10 empty pages, a Reels tab after 25, and 3 owner workers", unlimited)
+	if l := cfg.Limits; l.StopSearchAfterEmptyPages != 10 || l.StopProfileAfterEmptyPages != 25 || l.OwnerWorkers != 3 {
+		t.Errorf("limits = %+v, want search to stop after 10 empty pages, a Reels tab after 25, and 3 owner workers", l)
 	}
 	if cfg.Web.Concurrency != 3 {
 		t.Errorf("concurrency = %d, want 3", cfg.Web.Concurrency)
 	}
+}
 
-	cfg, err = LoadInstagram(path, envOf(map[string]string{
-		"IG_SESSION_COOKIE": cookie,
-		"IG_UNLIMITED":      "false",
-	}))
-	if err != nil {
-		t.Fatalf("load with overrides: %v", err)
-	}
-	if cfg.Unlimited {
-		t.Errorf("unlimited=%v with the override, want false", cfg.Unlimited)
+func TestTheRemovedCapsAreRefusedInTheFile(t *testing.T) {
+	for _, field := range []string{"unlimited", "max_search_pages", "max_owners_per_run", "max_profile_pages", "max_requests_per_run", "max_requests_per_day"} {
+		capped := strings.Replace(readyConfig, `"limits": {`, `"limits": {"`+field+`": 5, `, 1)
+
+		_, err := LoadInstagram(writeConfig(t, capped), envOf(session))
+
+		if err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("%s: error = %v, want the removed cap named", field, err)
+		}
 	}
 }
 
@@ -136,11 +128,11 @@ func TestAMissingCookieIsRefused(t *testing.T) {
 }
 
 func TestAnUnknownFieldIsRefused(t *testing.T) {
-	typo := strings.Replace(readyConfig, `"max_search_pages"`, `"max_serch_pages"`, 1)
+	typo := strings.Replace(readyConfig, `"stop_search_after_empty_pages"`, `"stop_serch_after_empty_pages"`, 1)
 
 	_, err := LoadInstagram(writeConfig(t, typo), envOf(session))
 
-	if err == nil || !strings.Contains(err.Error(), "max_serch_pages") {
+	if err == nil || !strings.Contains(err.Error(), "stop_serch_after_empty_pages") {
 		t.Errorf("error = %v, want the typo named", err)
 	}
 }
@@ -201,22 +193,6 @@ func TestAPageWithoutAPathOrWithASessionHeaderIsRefused(t *testing.T) {
 	}
 }
 
-func TestEnvOverridesDailyCapAndUnlimitedMode(t *testing.T) {
-	env := map[string]string{
-		"IG_SESSION_COOKIE":       cookie,
-		"IG_MAX_REQUESTS_PER_DAY": "2500",
-		"IG_UNLIMITED":            "true",
-	}
-
-	cfg, err := LoadInstagram(writeConfig(t, readyConfig), envOf(env))
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if cfg.Web.MaxRequestsPerDay != 2500 || !cfg.Unlimited {
-		t.Errorf("got daily=%d unlimited=%v, want 2500, true", cfg.Web.MaxRequestsPerDay, cfg.Unlimited)
-	}
-}
-
 func TestEnvSetsTheConcurrencyForTheClientAndTheOwnerWorkers(t *testing.T) {
 	for _, val := range []string{"1", "5"} {
 		cfg, err := LoadInstagram(writeConfig(t, readyConfig), envOf(map[string]string{"IG_SESSION_COOKIE": cookie, "IG_CONCURRENCY": val}))
@@ -245,9 +221,6 @@ func TestInvalidEnvLimitsAreRefused(t *testing.T) {
 	for _, tc := range []struct {
 		key, val, want string
 	}{
-		{"IG_MAX_REQUESTS_PER_DAY", "0", "IG_MAX_REQUESTS_PER_DAY"},
-		{"IG_MAX_REQUESTS_PER_DAY", "abc", "IG_MAX_REQUESTS_PER_DAY"},
-		{"IG_UNLIMITED", "maybe", "IG_UNLIMITED"},
 		{"IG_CONCURRENCY", "0", "IG_CONCURRENCY"},
 		{"IG_CONCURRENCY", "6", "IG_CONCURRENCY"},
 		{"IG_CONCURRENCY", "abc", "IG_CONCURRENCY"},
@@ -263,54 +236,18 @@ func TestInvalidEnvLimitsAreRefused(t *testing.T) {
 	}
 }
 
-const signingInConfig = `{
-  "base_url": "https://www.instagram.com",
-  "graphql_path": "/graphql/query",
-  "post_detail_path": "/api/v1/media/{pk}/info/",
-  "page": {"path": "/", "headers": {}},
-  "login": {"page_path": "/accounts/login/", "path": "/api/v1/web/accounts/login/ajax/"},
-  "user_agent": "Mozilla/5.0",
-  "app_id": "936619743392459",
-  "headers": {},
-  "search": {"doc_id": "111", "friendly_name": "Search", "variables": {"query": "#{{tag}}", "after": "{{cursor}}"}},
-  "profile_reels": {"doc_id": "222", "friendly_name": "Reels", "variables": {"id": "{{user_id}}", "after": "{{cursor}}"}},
-  "pacing": {"concurrency": 3, "retry_after_seconds": 30, "timeout_seconds": 20},
-  "limits": {"max_search_pages": 5, "max_owners_per_run": 40, "max_profile_pages": 10, "max_requests_per_run": 200, "max_requests_per_day": 400, "stop_search_after_empty_pages": 5, "stop_profile_after_empty_pages": 25}
-}`
+func TestTheRemovedSignInBlockIsRefused(t *testing.T) {
+	withLogin := strings.Replace(readyConfig, `"page": {`, `"login": {"page_path": "/accounts/login/", "path": "/api/v1/web/accounts/login/ajax/"}, "page": {`, 1)
 
-var credentials = map[string]string{"IG_USERNAME": "dummy_account", "IG_PASSWORD": "hunter2-SECRET"}
+	_, err := LoadInstagram(writeConfig(t, withLogin), envOf(session))
 
-func TestCredentialsAloneAreEnoughAndTheSignInPathsAreRead(t *testing.T) {
-	cfg, err := LoadInstagram(writeConfig(t, signingInConfig), envOf(credentials))
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if !cfg.Credentials.Set() || cfg.Web.LoginPagePath != "/accounts/login/" || cfg.Web.LoginPath != "/api/v1/web/accounts/login/ajax/" {
-		t.Errorf("credentials set %v, login paths %q %q", cfg.Credentials.Set(), cfg.Web.LoginPagePath, cfg.Web.LoginPath)
-	}
-}
-
-func TestCredentialsWithoutTheSignInPathsAreRefused(t *testing.T) {
-	_, err := LoadInstagram(writeConfig(t, readyConfig), envOf(credentials))
-
-	if err == nil || !strings.Contains(err.Error(), "login.page_path and login.path") {
-		t.Errorf("error = %v, want the missing paths named", err)
-	}
-}
-
-func TestOneCredentialWithoutTheOtherIsRefusedWithoutRepeatingIt(t *testing.T) {
-	_, err := LoadInstagram(writeConfig(t, signingInConfig), envOf(map[string]string{"IG_PASSWORD": "hunter2-SECRET", "IG_SESSION_COOKIE": cookie}))
-
-	if err == nil || !strings.Contains(err.Error(), "IG_USERNAME and IG_PASSWORD go together") {
-		t.Errorf("error = %v", err)
-	}
-	if err != nil && strings.Contains(err.Error(), "SECRET") {
-		t.Errorf("error repeats the password: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "login") {
+		t.Errorf("error = %v, want the removed login block named", err)
 	}
 }
 
 func TestASavedSessionIsPreferredOverTheCopiedCookie(t *testing.T) {
-	cfg, err := LoadInstagram(writeConfig(t, signingInConfig), envOf(map[string]string{"IG_SESSION_COOKIE": cookie, "IG_USERNAME": "dummy_account", "IG_PASSWORD": "hunter2-SECRET"}))
+	cfg, err := LoadInstagram(writeConfig(t, readyConfig), envOf(session))
 	if err != nil {
 		t.Fatal(err)
 	}

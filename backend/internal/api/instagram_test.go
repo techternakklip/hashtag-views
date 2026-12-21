@@ -64,8 +64,8 @@ func newIGWorld(t *testing.T, configure func(h *Handler) *Handler) *igWorld {
 	if err := p.Serve(instagram.EndpointProfileReels, instagram.ProfileReelsKey(igPrince.ID, ""), "profile_clips_page1.json"); err != nil {
 		t.Fatal(err)
 	}
-	limits := engine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10, StopSearchAfterEmptyPages: 5}
-	runner := service.NewIGRunner(repo, func(bool) service.IGRunProvider { return p }, limits)
+	limits := engine.Limits{StopSearchAfterEmptyPages: 5}
+	runner := service.NewIGRunner(repo, func() service.IGRunProvider { return p }, limits)
 
 	handler := NewHandler(repo, service.NewRunnerWithProviders(repo, nil, nil, false))
 	handler = configure(handler)
@@ -162,8 +162,8 @@ func TestIGCanFinishSearchAndContinueTheSameRun(t *testing.T) {
 			if tc.stopViews {
 				provider.viewsPaused = make(chan struct{})
 			}
-			w.runner = service.NewIGRunner(w.repo, func(bool) service.IGRunProvider { return provider },
-				engine.Limits{MaxSearchPages: 5})
+			w.runner = service.NewIGRunner(w.repo, func() service.IGRunProvider { return provider },
+				engine.Limits{StopSearchAfterEmptyPages: 5})
 
 			status, started := w.post("/api/instagram/runs", "application/json", `{"hashtag":"cars"}`)
 			if status != http.StatusAccepted {

@@ -23,7 +23,7 @@ func igViews(n int64) *int64 { return &n }
 
 func newIGRun(t *testing.T, repo *Repository, hashtag string, at int64) int64 {
 	t.Helper()
-	id, created, err := repo.IGCreateRun(context.Background(), hashtag, false, at)
+	id, created, err := repo.IGCreateRun(context.Background(), hashtag, at)
 	if err != nil || !created {
 		t.Fatalf("IGCreateRun = %d %v %v", id, created, err)
 	}
@@ -117,7 +117,7 @@ func TestIGOnlyAQueuedOrRunningRunIsActiveAndBlocksASecondOne(t *testing.T) {
 	if got, ok, err := repo.IGActiveRunFor(ctx, "cars"); err != nil || !ok || got != id {
 		t.Fatalf("active = %d %v %v, want %d", got, ok, err, id)
 	}
-	if _, created, err := repo.IGCreateRun(ctx, "cars", false, 150); err != nil || created {
+	if _, created, err := repo.IGCreateRun(ctx, "cars", 150); err != nil || created {
 		t.Fatalf("second IGCreateRun created = %v, err = %v; want refused", created, err)
 	}
 	finishIGRun(t, repo, id, 200)

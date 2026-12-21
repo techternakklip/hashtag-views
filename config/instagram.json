@@ -17,10 +17,6 @@
       "Upgrade-Insecure-Requests": "1"
     }
   },
-  "login": {
-    "page_path": "/accounts/login/",
-    "path": "/api/v1/web/accounts/login/ajax/"
-  },
   "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
   "app_id": "936619743392459",
   "headers": {
@@ -91,12 +87,6 @@
     "timeout_seconds": 20
   },
   "limits": {
-    "unlimited": true,
-    "max_search_pages": 5,
-    "max_owners_per_run": 40,
-    "max_profile_pages": 10,
-    "max_requests_per_run": 200,
-    "max_requests_per_day": 1000,
     "stop_search_after_empty_pages": 10,
     "stop_profile_after_empty_pages": 25
   }

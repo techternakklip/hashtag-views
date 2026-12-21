@@ -27,7 +27,7 @@ func notFound(code string) seenReel             { return seenReel{code: code} }
 func seedRun(t *testing.T, db *store.Repository, hashtag string, status igdomain.RunStatus, finishedAt int64, reels ...seenReel) int64 {
 	t.Helper()
 	ctx := context.Background()
-	id, _, err := db.IGCreateRun(ctx, hashtag, false, finishedAt-60)
+	id, _, err := db.IGCreateRun(ctx, hashtag, finishedAt-60)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestHistoryListsRunsNewestFirstWithTheAccumulatedTotalAfterEachSucceededRun
 func TestAFailedRunIsListedWithNothingRead(t *testing.T) {
 	db := openMigrated(t)
 	ctx := context.Background()
-	id, _, err := db.IGCreateRun(ctx, tag, false, at(1, 9))
+	id, _, err := db.IGCreateRun(ctx, tag, at(1, 9))
 	if err != nil {
 		t.Fatal(err)
 	}

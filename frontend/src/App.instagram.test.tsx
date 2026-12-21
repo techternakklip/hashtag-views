@@ -16,7 +16,7 @@ function run(status: IGRun['status'], fields: Partial<IGRun> = {}): IGRun {
     id: 1, hashtag: tag, status, stopReason: null, errorMessage: null, step: null,
     ownersDone: 0, ownersTotal: 0, ownersSkipped: 0, reelsFound: 0, reelsRead: 0,
     searchPages: 0, requestsSent: 0, queuePosition: null, currentOwner: null, page: 0,
-    unlimited: false, stopRequested: false, createdAt: now, startedAt: null,
+    stopRequested: false, createdAt: now, startedAt: null,
     searchedAt: null, progressAt: null, finishedAt: null,
     ...fields,
   };

@@ -1,7 +1,7 @@
 -- Instagram, read by our own engine (session cookie of the dummy account, GraphQL).
 -- Times are INTEGER Unix seconds, UTC. Never a URL, a header, a body or the cookie.
 
--- One row per request sent to Instagram. The daily cap is counted from here.
+-- One row per request sent to Instagram. ig-probe reports the last 24 hours from here.
 CREATE TABLE IF NOT EXISTS ig_request_log (
 	id          INTEGER PRIMARY KEY,
 	endpoint    TEXT    NOT NULL,

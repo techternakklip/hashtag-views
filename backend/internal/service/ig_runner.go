@@ -17,6 +17,8 @@ const igInterruptedRunMessage = "Server berhenti saat run berjalan. Mulai run la
 
 const igRecentEvents = 5
 
+const igMaxActiveRuns = 3
+
 type IGRunEvent struct {
 	At    int64
 	Kind  string
@@ -41,7 +43,7 @@ type igLiveRun struct {
 
 type IGRunner struct {
 	repo        *store.Repository
-	newProvider func(unlimited bool) IGRunProvider
+	newProvider func() IGRunProvider
 	limits      engine.Limits
 	now         func() time.Time
 	wake        chan struct{}
@@ -53,7 +55,7 @@ type IGRunner struct {
 	active map[int64][]IGActiveOwner
 }
 
-func NewIGRunner(repo *store.Repository, newProvider func(unlimited bool) IGRunProvider, limits engine.Limits) *IGRunner {
+func NewIGRunner(repo *store.Repository, newProvider func() IGRunProvider, limits engine.Limits) *IGRunner {
 	return &IGRunner{
 		repo:        repo,
 		newProvider: newProvider,
@@ -119,6 +121,36 @@ func (r *IGRunner) forgetRun(id int64) {
 	delete(r.live, id)
 	delete(r.events, id)
 	delete(r.active, id)
+	r.Wake()
+}
+
+func (r *IGRunner) activeRuns() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.live)
+}
+
+func (r *IGRunner) haltAll(ctx context.Context, blockedID int64, reason igdomain.StopReason) error {
+	cause := fmt.Errorf("another run was blocked: %w", &instagram.BlockedError{Reason: reason})
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, live := range r.live {
+		if id != blockedID {
+			live.stop(cause)
+			live.cancelSearch = nil
+		}
+	}
+	queued, err := r.repo.IGRunsWithStatus(ctx, string(igdomain.RunQueued))
+	if err != nil {
+		return err
+	}
+	at := r.now().Unix()
+	for _, run := range queued {
+		if _, err := r.repo.IGStopQueuedRun(ctx, run.ID, string(reason), at); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func FailInterruptedIGRuns(ctx context.Context, repo *store.Repository, now time.Time) error {
@@ -207,7 +239,7 @@ func (r *IGRunner) StartQueued(ctx context.Context) error {
 		return err
 	}
 	for _, run := range queued {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || r.activeRuns() >= igMaxActiveRuns {
 			return nil
 		}
 		runCtx, ok := r.register(ctx, run.ID)
@@ -251,10 +283,7 @@ func (r *IGRunner) execute(ctx, runCtx context.Context, run store.IGRunRow) erro
 	}
 
 	limits := r.limits
-	if run.Unlimited {
-		limits = limits.Unlimited()
-	}
-	provider := r.newProvider(run.Unlimited)
+	provider := r.newProvider()
 	report := func(p engine.Progress) {
 		r.setActiveOwners(run.ID, p.ActiveOwners)
 		at := r.now().Unix()
@@ -278,6 +307,11 @@ func (r *IGRunner) execute(ctx, runCtx context.Context, run store.IGRunRow) erro
 	})
 	if runErr != nil {
 		return r.fail(ctx, run.ID, provider.RequestsSent(), runErr)
+	}
+	if result.StopReason.IsBlock() && context.Cause(runCtx) == nil {
+		if err := r.haltAll(context.WithoutCancel(ctx), run.ID, result.StopReason); err != nil {
+			slog.Error("instagram runner: stop the other runs after a block", "run", run.ID, "error", err)
+		}
 	}
 	return r.store(context.WithoutCancel(ctx), run, result, provider.RequestsSent())
 }

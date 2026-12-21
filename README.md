@@ -12,7 +12,7 @@ Full-stack application (**Go 1.27, SQLite, and a CLI** with a **React, TypeScrip
 
 ### Instagram
 
-The built-in Instagram engine finds public Reels in Instagram's Top search results, matches the exact hashtag in each caption, and reads `play_count` from the author's Reels tab. Runs start as soon as they are created and run side by side; together they never have more than `IG_CONCURRENCY` requests to Instagram in flight. The dashboard shows the queue, progress, stop reasons, and per-hashtag history.
+The built-in Instagram engine finds public Reels in Instagram's Top search results, matches the exact hashtag in each caption, and reads `play_count` from the author's Reels tab. Up to 3 runs go side by side; the rest wait in the queue and start, oldest first, as a slot frees. Together they never have more than `IG_CONCURRENCY` requests to Instagram in flight. When one run is blocked (expired session, rate limited, checkpoint, or an unrecognized answer), the other running runs and every queued run are stopped with the same reason, so the dummy account is not hit again; start them again once the account is fine. The dashboard shows the queue, progress, stop reasons, and per-hashtag history.
 
 The estimate adds the most recent readable play count for each unique Reel found across runs. A Reel with an unreadable count keeps its last readable value if one exists. Reels that have never had a readable count are listed separately. A stopped run shows the views gathered so far as a partial result.
 
@@ -46,13 +46,10 @@ cp .env.example .env
 | `FRONTEND_ORIGIN` | `http://localhost:5173` | Allowed CORS origin during separate frontend development. |
 | `APIFY_FB_HASHTAG_ACTOR` | `apify/facebook-hashtag-scraper` | Override for the Facebook hashtag scraper actor ID. |
 | `APIFY_FB_REELS_ACTOR` | `apify/facebook-reels-scraper` | Override for the optional Facebook Reels views enricher actor ID. |
-| `IG_SESSION_COOKIE` | _(empty)_ | The whole Cookie header of the dedicated Instagram dummy account (never a personal one), copied from a browser signed in as it. Must carry `sessionid`, `csrftoken`, and `ds_user_id`. Store it in the gitignored `.env` and never paste it into a chat, an issue, or a file in the repo. When Instagram sends a newer cookie, the app keeps it in `instagram-session` next to `DB_PATH` and uses it until you paste a different one here. |
-| `IG_USERNAME`, `IG_PASSWORD` | _(empty)_ | Optional: the dummy account's username and password, so the app can sign in by itself when the session expires. Set both or neither. A valid session cookie alone also works. |
-| `IG_MAX_REQUESTS_PER_DAY` | `1000` | Overrides the daily request budget in `config/instagram.json`. |
-| `IG_UNLIMITED` | `limits.unlimited` in `config/instagram.json` | Optional override. The checked-in value is `true`, which removes the page, owner, and request caps. |
+| `IG_SESSION_COOKIE` | _(empty)_ | The whole Cookie header of the dedicated Instagram dummy account (never a personal one), copied from a browser signed in as it. Must carry `sessionid`, `csrftoken`, and `ds_user_id`. Store it in the gitignored `.env` and never paste it into a chat, an issue, or a file in the repo. When Instagram sends a newer cookie, the app keeps it in `instagram-session` next to `DB_PATH` and uses it until you paste a different one here. Required: the app does not sign in by itself, so when the session expires runs stop as `login_required` until you paste a fresh cookie and restart the server. |
 | `IG_CONCURRENCY` | `pacing.concurrency` in `config/instagram.json` (`3`) | Optional override, `1` to `5`: how many owners' Reels tabs are read at once. Set `1` if Instagram starts answering `429` or asks for a checkpoint. |
 
-Instagram makes one request at a time with no pause between requests, and stops when it detects a block. A server or network error is retried once after `retry_after_seconds` (30). Even an unlimited run stops searching after `stop_search_after_empty_pages` (10) search pages in a row with no new Reel, and stops an owner's Reels tab after `stop_profile_after_empty_pages` (25) pages in a row without one of its Reels; those Reels are stored as `limit_reached`. Restart the server after editing `config/instagram.json`.
+Instagram makes one request at a time with no pause between requests, and stops when it detects a block. A server or network error is retried once after `retry_after_seconds` (30). A run has no page, owner, or request cap. It stops searching after `stop_search_after_empty_pages` (10) search pages in a row with no new Reel, and stops an owner's Reels tab after `stop_profile_after_empty_pages` (25) pages in a row without one of its Reels; those Reels are stored as `limit_reached`. Restart the server after editing `config/instagram.json`.
 
 ### Local Development vs. Production
 

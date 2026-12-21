@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"slices"
 	"testing"
@@ -15,11 +16,35 @@ func realSearch(t *testing.T, tag string) []Reel {
 	if err := p.Serve(instagram.EndpointSearch, instagram.SearchKey(tag, ""), "search_top_serp.json"); err != nil {
 		t.Fatal(err)
 	}
-	reels, err := searchReels(context.Background(), p, tag, Limits{MaxSearchPages: 1}, func(int, int) {})
+	if err := p.Serve(instagram.EndpointSearch, instagram.SearchKey(tag, searchEndCursor(t)), "search_top_serp.json"); err != nil {
+		t.Fatal(err)
+	}
+	reels, err := searchReels(context.Background(), p, tag, Limits{StopSearchAfterEmptyPages: 1}, func(int, int) {})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	return reels
+}
+
+func searchEndCursor(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("../instagram/testdata/search_top_serp.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page struct {
+		Data struct {
+			Serp struct {
+				PageInfo struct {
+					EndCursor string `json:"end_cursor"`
+				} `json:"page_info"`
+			} `json:"xdt_fbsearch__top_serp_graphql"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(raw, &page); err != nil || page.Data.Serp.PageInfo.EndCursor == "" {
+		t.Fatalf("end cursor of search_top_serp.json: %v", err)
+	}
+	return page.Data.Serp.PageInfo.EndCursor
 }
 
 func codesOf(reels []Reel) []string {

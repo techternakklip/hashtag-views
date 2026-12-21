@@ -12,15 +12,7 @@ import (
 
 var locked = instagram.Owner{ID: "5550001", Username: "locked_account", Private: true}
 
-var unlimited = defaultLimitsWithEmptyStop(5).Unlimited()
-
-func defaultLimitsWithEmptyStop(pages int) engine.Limits {
-	l := defaultLimits
-	l.StopSearchAfterEmptyPages = pages
-	return l
-}
-
-func TestAnUnlimitedRunKeepsSearchingPastTheNormalPageLimitUntilSearchEnds(t *testing.T) {
+func TestSearchKeepsGoingWhileEveryPageHasANewReelUntilSearchEnds(t *testing.T) {
 	w := newWorld(t)
 	var calls []instagram.Call
 	for page := 0; page < 8; page++ {
@@ -35,7 +27,7 @@ func TestAnUnlimitedRunKeepsSearchingPastTheNormalPageLimitUntilSearchEnds(t *te
 		calls = append(calls, searchCall(cursor))
 	}
 
-	result := w.run(unlimited)
+	result := w.run(defaultLimits)
 
 	w.assertCalls(calls...)
 	if len(result.Reels) != 8 || result.Stopped() {
@@ -73,7 +65,7 @@ func TestAPageWithANewReelResetsTheEmptyPageCount(t *testing.T) {
 	w.assertCalls(searchCall(""), searchCall("1"), searchCall("2"), searchCall("3"), searchCall("4"))
 }
 
-func TestAnUnlimitedRunCrawlsAnOwnerPastTheNormalPageLimit(t *testing.T) {
+func TestAnOwnersReelsTabIsCrawledPastItsFirstPage(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "",
 		reel("DgK06V9N6zd", 4038272723614936285, prince),
@@ -81,16 +73,7 @@ func TestAnUnlimitedRunCrawlsAnOwnerPastTheNormalPageLimit(t *testing.T) {
 	)
 	w.princePages()
 
-	limited := w.run(engine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 1, StopSearchAfterEmptyPages: 5})
-	assertReels(t, limited, map[string]want{"DgIpPN_yPna": leftOut(igdomain.ReelLimitReached), "DgK06V9N6zd": counted(4029)})
-
-	w = newWorld(t)
-	w.search("", "",
-		reel("DgK06V9N6zd", 4038272723614936285, prince),
-		reel("DgIpPN_yPna", 4037658431665535450, prince),
-	)
-	w.princePages()
-	result := w.run(unlimited)
+	result := w.run(defaultLimits)
 
 	if got := result.Reels; len(got) != 2 || got[1].Status == igdomain.ReelLimitReached {
 		t.Errorf("reels = %+v, want the second page crawled with no page cap", got)
@@ -105,12 +88,12 @@ func (w *world) endlessPrinceTab() string {
 	return next
 }
 
-func TestAnUnlimitedRunStopsAnOwnersReelsTabAfterPagesInARowWithoutATargetAndTheRestIsLimitReached(t *testing.T) {
+func TestAnOwnersReelsTabStopsAfterPagesInARowWithoutATargetAndTheRestIsLimitReached(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "", reel("DgNEVERxxxx", 1, prince))
 	next := w.endlessPrinceTab()
 
-	result := w.run(engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 3}.Unlimited())
+	result := w.run(engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 3})
 
 	w.assertCalls(searchCall(""), reelsTabCall(prince, ""), reelsTabCall(prince, next), reelsTabCall(prince, next))
 	assertReels(t, result, map[string]want{"DgNEVERxxxx": leftOut(igdomain.ReelLimitReached)})
@@ -127,13 +110,13 @@ func TestAPageWithATargetResetsTheReelsTabEmptyPageCount(t *testing.T) {
 	)
 	next := w.endlessPrinceTab()
 
-	result := w.run(engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 2}.Unlimited())
+	result := w.run(engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 2})
 
 	w.assertCalls(searchCall(""), reelsTabCall(prince, ""), reelsTabCall(prince, next), reelsTabCall(prince, next))
 	assertReels(t, result, map[string]want{"DgL9b2vtei6": counted(43387), "DgNEVERxxxx": leftOut(igdomain.ReelLimitReached)})
 }
 
-func TestAnUnlimitedRunHasNoOwnerCap(t *testing.T) {
+func TestEveryOwnerIsCrawled(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "",
 		reel("DgYIAlyBaZ5", 4042015890504787577, adelheid),
@@ -142,7 +125,7 @@ func TestAnUnlimitedRunHasNoOwnerCap(t *testing.T) {
 	w.adelheidPages()
 	w.princePages()
 
-	result := w.run(engine.Limits{MaxOwnersPerRun: 1, StopSearchAfterEmptyPages: 5}.Unlimited())
+	result := w.run(defaultLimits)
 
 	if result.Stopped() || result.OwnersChecked != 2 {
 		t.Errorf("owners checked = %d, stop %q; want both owners and no stop", result.OwnersChecked, result.StopReason)
@@ -179,6 +162,6 @@ func TestLimitsThatCouldSearchForeverAreRefused(t *testing.T) {
 	_, err := engine.Run(context.Background(), newWorld(t).p, tag, engine.Limits{})
 
 	if err == nil {
-		t.Error("run with no search page limit and no empty-page stop was accepted")
+		t.Error("run with no empty-page stop for search was accepted")
 	}
 }

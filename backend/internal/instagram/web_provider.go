@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"meta-hashtag-views/internal/igdomain"
@@ -174,8 +173,6 @@ type WebConfig struct {
 	GraphQLPath    string
 	PostDetailPath string
 	PagePath       string
-	LoginPagePath  string
-	LoginPath      string
 	UserAgent      string
 	AppID          string
 	Headers        map[string]string
@@ -188,23 +185,19 @@ type WebConfig struct {
 	RetryAfter  time.Duration
 	Timeout     time.Duration
 	Concurrency int
-
-	MaxRequestsPerRun int
-	MaxRequestsPerDay int
 }
 
 type Outcome string
 
 const (
-	OutcomeOK             Outcome = "ok"
-	OutcomeSessionExpired Outcome = "session_expired"
-	OutcomeNotFound       Outcome = "not_found"
-	OutcomePrivate        Outcome = "private"
-	OutcomeBlocked        Outcome = "blocked"
-	OutcomeServerError    Outcome = "server_error"
-	OutcomeNetworkError   Outcome = "network_error"
-	OutcomeCancelled      Outcome = "cancelled"
-	OutcomeOurError       Outcome = "error"
+	OutcomeOK           Outcome = "ok"
+	OutcomeNotFound     Outcome = "not_found"
+	OutcomePrivate      Outcome = "private"
+	OutcomeBlocked      Outcome = "blocked"
+	OutcomeServerError  Outcome = "server_error"
+	OutcomeNetworkError Outcome = "network_error"
+	OutcomeCancelled    Outcome = "cancelled"
+	OutcomeOurError     Outcome = "error"
 )
 
 type RequestRecord struct {
@@ -218,7 +211,6 @@ type RequestRecord struct {
 }
 
 type RequestLog interface {
-	CountSince(ctx context.Context, since time.Time) (int, error)
 	Record(ctx context.Context, r RequestRecord) error
 }
 
@@ -227,11 +219,9 @@ const maxResponseBytes = 16 << 20
 type WebClient struct {
 	cfg     WebConfig
 	session []*http.Cookie
-	creds   Credentials
 	log     RequestLog
 	http    *http.Client
 
-	onSignedIn       func(SessionCookie)
 	onSessionChanged func(SessionCookie)
 
 	now   func() time.Time
@@ -239,11 +229,7 @@ type WebClient struct {
 
 	slots chan struct{}
 
-	signInMu   sync.Mutex
-	sessionGen atomic.Int64
-
-	mu       sync.Mutex
-	inFlight int
+	mu sync.Mutex
 
 	hookMu       sync.Mutex
 	unrecognized func(endpoint Endpoint, status int, body []byte)
@@ -287,34 +273,10 @@ func (c *WebClient) freeSlot() {
 	<-c.slots
 }
 
-func (c *WebClient) finished() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.inFlight--
-}
-
 func (c *WebClient) cookie(name string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return cookieIn(c.session, name)
-}
-
-func (c *WebClient) mergeSession(set []*http.Cookie) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.session = mergeCookies(c.session, set, c.now())
-}
-
-func (c *WebClient) dropSession(names ...string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.session = withoutCookies(c.session, names...)
-}
-
-func (c *WebClient) currentSession() (SessionCookie, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return NewSessionCookie(cookieHeader(c.session))
 }
 
 func (c *WebClient) sessionHeaders() (cookie, csrf string) {
@@ -330,11 +292,6 @@ func (c *WebClient) hand(fn func(endpoint Endpoint, status int, body []byte), en
 	c.hookMu.Lock()
 	defer c.hookMu.Unlock()
 	fn(endpoint, status, body)
-}
-
-func (c *WebClient) SignInWith(creds Credentials, onSignedIn func(SessionCookie)) {
-	c.creds = creds
-	c.onSignedIn = onSignedIn
 }
 
 func (c *WebClient) KeepSessionWith(onSessionChanged func(SessionCookie)) {
@@ -373,86 +330,35 @@ func sameCookies(a, b []*http.Cookie) bool {
 	return true
 }
 
-func (c *WebClient) hasSession() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return cookieIn(c.session, "sessionid") != "" && cookieIn(c.session, "ds_user_id") != ""
-}
-
 func (c *WebClient) NewRun() *WebProvider {
-	return &WebProvider{client: c, sessionGen: c.sessionGen.Load()}
-}
-
-func (c *WebClient) NewUnlimitedRun() *WebProvider {
-	return &WebProvider{client: c, unlimited: true, sessionGen: c.sessionGen.Load()}
+	return &WebProvider{client: c}
 }
 
 type WebProvider struct {
-	client     *WebClient
-	sent       int
-	unlimited  bool
-	signedIn   atomic.Bool
-	sessionGen int64
+	client *WebClient
+	sent   int
 
 	sessionMu sync.Mutex
 	tokens    PageTokens
-	tokensGen int
 }
 
 func (p *WebProvider) CheckSession(ctx context.Context) error {
-	_, _, err := p.currentTokens(ctx)
+	_, err := p.currentTokens(ctx)
 	return err
 }
 
-func (p *WebProvider) currentTokens(ctx context.Context) (PageTokens, int, error) {
+func (p *WebProvider) currentTokens(ctx context.Context) (PageTokens, error) {
 	p.sessionMu.Lock()
 	defer p.sessionMu.Unlock()
 	if p.tokens.value != nil {
-		return p.tokens, p.tokensGen, nil
-	}
-	if err := p.loadTokens(ctx); err != nil {
-		return PageTokens{}, 0, err
-	}
-	return p.tokens, p.tokensGen, nil
-}
-
-func (p *WebProvider) loadTokens(ctx context.Context) error {
-	if !p.client.hasSession() && p.canSignIn() {
-		if err := p.signIn(ctx); err != nil {
-			return err
-		}
+		return p.tokens, nil
 	}
 	tokens, err := p.readPageTokens(ctx)
-	if p.mustSignIn(err) {
-		if err := p.signIn(ctx); err != nil {
-			return err
-		}
-		tokens, err = p.readPageTokens(ctx)
-	}
 	if err != nil {
-		return err
+		return PageTokens{}, err
 	}
 	p.tokens = tokens
-	p.tokensGen++
-	return nil
-}
-
-func (p *WebProvider) renewTokens(ctx context.Context, usedGen int) (PageTokens, bool, error) {
-	p.sessionMu.Lock()
-	defer p.sessionMu.Unlock()
-	if p.tokensGen != usedGen && p.tokens.value != nil {
-		return p.tokens, true, nil
-	}
-	if !p.canSignIn() {
-		return PageTokens{}, false, nil
-	}
-	if err := p.signIn(ctx); err != nil {
-		return PageTokens{}, true, err
-	}
-	if err := p.loadTokens(ctx); err != nil {
-		return PageTokens{}, true, err
-	}
-	return p.tokens, true, nil
+	return p.tokens, nil
 }
 
 func (p *WebProvider) readPageTokens(ctx context.Context) (PageTokens, error) {
@@ -464,35 +370,16 @@ func (p *WebProvider) readPageTokens(ctx context.Context) (PageTokens, error) {
 	})
 }
 
-func (p *WebProvider) canSignIn() bool {
-	return p.client.creds.Set() && !p.signedIn.Load()
-}
-
 func loginRequired(err error) bool {
 	blocked, ok := errors.AsType[*BlockedError](err)
 	return ok && blocked.Reason == igdomain.StopLoginRequired
 }
 
-func (p *WebProvider) mustSignIn(err error) bool {
-	return loginRequired(err) && p.canSignIn()
-}
-
 func withSession[T any](ctx context.Context, p *WebProvider, call func(context.Context, PageTokens) (T, error)) (T, error) {
-	var zero T
-	tokens, gen, err := p.currentTokens(ctx)
+	tokens, err := p.currentTokens(ctx)
 	if err != nil {
+		var zero T
 		return zero, err
-	}
-	value, err := call(ctx, tokens)
-	if !loginRequired(err) {
-		return value, err
-	}
-	tokens, renewed, renewErr := p.renewTokens(ctx, gen)
-	switch {
-	case !renewed:
-		return value, err
-	case renewErr != nil:
-		return zero, renewErr
 	}
 	return call(ctx, tokens)
 }
@@ -551,25 +438,11 @@ func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build 
 	return value, err
 }
 
-func (p *WebProvider) reserve(ctx context.Context) error {
+func (p *WebProvider) countSent() {
 	c := p.client
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !p.unlimited {
-		if p.sent >= c.cfg.MaxRequestsPerRun {
-			return ErrLimitReached
-		}
-		sentToday, err := c.log.CountSince(ctx, c.now().Add(-24*time.Hour))
-		if err != nil {
-			return fmt.Errorf("count today's requests: %w", err)
-		}
-		if sentToday+c.inFlight >= c.cfg.MaxRequestsPerDay {
-			return ErrLimitReached
-		}
-	}
 	p.sent++
-	c.inFlight++
-	return nil
 }
 
 func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build func(context.Context) (*http.Request, error), parse func([]byte) (T, error)) (T, bool, error) {
@@ -589,22 +462,16 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	if err != nil {
 		return zero, false, fmt.Errorf("build %s request: %w", endpoint, err)
 	}
-	if endpoint == EndpointPage || endpoint == EndpointLoginPage {
+	if endpoint == EndpointPage {
 		c.setPageHeaders(req)
 	} else {
 		c.setHeaders(req)
 	}
 
-	if err := p.reserve(ctx); err != nil {
-		return zero, false, err
-	}
-	defer c.finished()
+	p.countSent()
 
 	started := c.now()
 	status, location, setCookies, body, sendErr := c.send(req)
-	if endpoint == EndpointLoginPage || endpoint == EndpointLogin {
-		c.mergeSession(setCookies)
-	}
 	if sendErr == nil {
 		c.hand(c.every, endpoint, status, body)
 	}
@@ -630,7 +497,7 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	}
 
 	value, err := classify(endpoint, status, location, body, parse)
-	if err == nil && endpoint != EndpointLoginPage && endpoint != EndpointLogin {
+	if err == nil {
 		c.keepNewerCookies(setCookies)
 	}
 	record.Outcome, record.Detail = outcomeOf(err)
@@ -638,9 +505,6 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 		record.MetaError = blocked.MetaError
 		if blocked.Redirect != "" {
 			record.Detail += "; redirect " + blocked.Redirect
-		}
-		if p.mustSignIn(err) {
-			record.Outcome = OutcomeSessionExpired
 		}
 	}
 	if blocked, ok := errors.AsType[*BlockedError](err); ok && blocked.Reason == igdomain.StopUnrecognizedResponse {
@@ -691,8 +555,6 @@ func classify[T any](endpoint Endpoint, status int, location string, body []byte
 		}
 	case status == http.StatusTooManyRequests:
 		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopRateLimited}
-	case endpoint == EndpointLogin && status >= 200 && status < 500 && json.Valid(body):
-		return parse(body)
 	case status >= 200 && status < 300:
 		if blocked := metaFailureIn(endpoint, body); blocked != nil {
 			return zero, blocked
@@ -848,12 +710,6 @@ type RequestPreview struct {
 func (c WebConfig) Previews(tag, userID, code string) ([]RequestPreview, error) {
 	const nextCursor = "NEXT_PAGE_CURSOR"
 	var previews []RequestPreview
-	if c.LoginPath != "" {
-		previews = append(previews,
-			RequestPreview{Name: "sign-in page, for csrftoken (only with no session or an expired one)", Method: http.MethodGet, Path: c.LoginPagePath},
-			RequestPreview{Name: "sign-in as IG_USERNAME (the form is not shown: it carries the password)", Method: http.MethodPost, Path: c.LoginPath},
-		)
-	}
 	previews = append(previews, RequestPreview{Name: "page, for fb_dtsg and lsd (once per run)", Method: http.MethodGet, Path: c.PagePath})
 	graphQL := func(name string, q GraphQLQuery, values map[string]string, cursor string) error {
 		q = q.forCursor(cursor)

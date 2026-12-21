@@ -13,7 +13,7 @@ func searchReels(ctx context.Context, p instagram.Provider, tag string, limits L
 	seen := map[string]bool{}
 	cursor := ""
 	emptyPages := 0
-	for page := 0; within(page, limits.MaxSearchPages); page++ {
+	for page := 0; ; page++ {
 		if cause := context.Cause(ctx); cause != nil {
 			return reels, cause
 		}

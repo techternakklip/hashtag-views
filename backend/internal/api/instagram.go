@@ -17,7 +17,6 @@ import (
 const maxIGStartRunBody = 4 << 10
 
 type InstagramRuns struct {
-	Unlimited    bool
 	Wake         func()
 	Stop         func(id int64)
 	FinishSearch func(context.Context, int64) error
@@ -56,7 +55,6 @@ type igRunPayload struct {
 	QueuePosition *int    `json:"queuePosition"`
 	CurrentOwner  *string `json:"currentOwner"`
 	Page          int     `json:"page"`
-	Unlimited     bool    `json:"unlimited"`
 	StopRequested bool    `json:"stopRequested"`
 	CreatedAt     string  `json:"createdAt"`
 	StartedAt     *string `json:"startedAt"`
@@ -195,7 +193,7 @@ func (h *Handler) StartIGRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Isi permintaan tidak bisa dibaca.")
 		return
 	}
-	id, err := service.StartIGRun(r.Context(), h.repo, req.Hashtag, h.instagram.Unlimited, time.Now())
+	id, err := service.StartIGRun(r.Context(), h.repo, req.Hashtag, time.Now())
 	if err != nil {
 		writeIGError(w, err)
 		return
@@ -356,7 +354,7 @@ func igRunFrom(run service.IGRun) igRunPayload {
 		StopReason: igOptional(string(run.StopReason)), ErrorMessage: igOptional(run.ErrorMessage), Step: igOptional(run.Step),
 		OwnersDone: run.OwnersDone, OwnersTotal: run.OwnersTotal, OwnersSkipped: run.OwnersSkipped,
 		ReelsFound: run.ReelsFound, ReelsRead: run.ReelsRead, SearchPages: run.SearchPages, RequestsSent: run.RequestsSent,
-		CurrentOwner: igOptional(run.CurrentOwner), Page: run.Page, Unlimited: run.Unlimited, StopRequested: run.StopRequested,
+		CurrentOwner: igOptional(run.CurrentOwner), Page: run.Page, StopRequested: run.StopRequested,
 		CreatedAt: igTime(run.CreatedAt), StartedAt: igOptionalTime(run.StartedAt), SearchedAt: igOptionalTime(run.SearchedAt),
 		ProgressAt: igOptionalTime(run.ProgressAt), FinishedAt: igOptionalTime(run.FinishedAt),
 	}

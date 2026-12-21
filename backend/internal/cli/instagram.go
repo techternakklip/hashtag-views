@@ -40,23 +40,8 @@ func startIGRunner(ctx context.Context, cfg config.Config, repo *store.Repositor
 			logger.Warn("Instagram sent a newer session, but it could not be saved; the next start uses the older one", "error", err)
 		}
 	})
-	if ig.Credentials.Set() {
-		client.SignInWith(ig.Credentials, func(session instagram.SessionCookie) {
-			if err := ig.SaveSession(sessionPath, session); err != nil {
-				logger.Warn("signed in, but the session could not be saved; the next start signs in again", "error", err)
-				return
-			}
-			logger.Info("signed in to Instagram as the dummy account; session saved")
-		})
-	}
-	newProvider := func(unlimited bool) service.IGRunProvider {
-		if unlimited {
-			return client.NewUnlimitedRun()
-		}
-		return client.NewRun()
-	}
+	newProvider := func() service.IGRunProvider { return client.NewRun() }
 	runner := service.NewIGRunner(repo, newProvider, ig.Limits)
-	runs.Unlimited = ig.Unlimited
 	runs.Wake = runner.Wake
 	runs.Stop = runner.Stop
 	runs.FinishSearch = runner.FinishSearch
@@ -66,6 +51,6 @@ func startIGRunner(ctx context.Context, cfg config.Config, repo *store.Repositor
 		defer close(done)
 		runner.Loop(ctx)
 	}()
-	logger.Info("instagram runner started", "unlimited", ig.Unlimited, "concurrency", ig.Web.Concurrency, "sign_in", ig.Credentials.Set())
+	logger.Info("instagram runner started", "concurrency", ig.Web.Concurrency)
 	return runs, done, nil
 }

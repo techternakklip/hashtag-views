@@ -38,14 +38,7 @@ const testLoggedOutPage = `<!DOCTYPE html><html><head><script type="application/
 
 type memoryLog struct {
 	mu      sync.Mutex
-	earlier int
 	records []RequestRecord
-}
-
-func (l *memoryLog) CountSince(context.Context, time.Time) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.earlier + len(l.records), nil
 }
 
 func (l *memoryLog) Record(_ context.Context, r RequestRecord) error {
@@ -83,20 +76,12 @@ func (tc *testClient) NewRun() *WebProvider {
 	return p
 }
 
-func (tc *testClient) NewUnlimitedRun() *WebProvider {
-	p := tc.WebClient.NewUnlimitedRun()
-	p.tokens = tc.tokens
-	return p
-}
-
 func testConfig(baseURL string) WebConfig {
 	return WebConfig{
 		BaseURL:        baseURL,
 		GraphQLPath:    "/graphql/query",
 		PostDetailPath: "/api/v1/media/{pk}/info/",
 		PagePath:       "/",
-		LoginPagePath:  "/accounts/login/",
-		LoginPath:      "/api/v1/web/accounts/login/ajax/",
 		PageHeaders:    map[string]string{"Sec-Fetch-Mode": "navigate"},
 		UserAgent:      "Mozilla/5.0 test",
 		AppID:          "936619743392459",
@@ -111,7 +96,6 @@ func testConfig(baseURL string) WebConfig {
 			Variables: json.RawMessage(`{"data":{"target_user_id":"{{user_id}}","page_size":12},"after":"{{cursor}}"}`),
 		},
 		RetryAfter: 30 * time.Second, Timeout: 5 * time.Second,
-		MaxRequestsPerRun: 200, MaxRequestsPerDay: 400,
 	}
 }
 
@@ -398,73 +382,24 @@ func TestANetworkFailureIsUnreachableAndItsErrorCarriesNoURL(t *testing.T) {
 	}
 }
 
-func TestTheRunCapIsCheckedBeforeTheRequestIsSent(t *testing.T) {
+func TestARunHasNoRequestCapAndCountsWhatItSends(t *testing.T) {
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
 		serveFile(t, "post_detail.json")(w, r)
 	}))
-	defer server.Close()
-	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.MaxRequestsPerRun = 2 })
-	run := c.NewRun()
-
-	for range 2 {
-		if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	_, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5")
-
-	if !errors.Is(err, ErrLimitReached) {
-		t.Errorf("error = %v, want ErrLimitReached", err)
-	}
-	if hits.Load() != 2 || run.RequestsSent() != 2 {
-		t.Errorf("requests = %d (counted %d), want 2", hits.Load(), run.RequestsSent())
-	}
-	if _, err := c.NewRun().GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
-		t.Errorf("a new run has its own count, got %v", err)
-	}
-}
-
-func TestTheDailyCapCountsEveryRequestInTheLog(t *testing.T) {
-	var hits atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { hits.Add(1) }))
 	defer server.Close()
 	c := newTestClient(t, server, nil)
-	c.log.earlier = 400
-
-	_, err := c.NewRun().SearchHashtag(context.Background(), "cars", "")
-
-	if !errors.Is(err, ErrLimitReached) {
-		t.Errorf("error = %v, want ErrLimitReached", err)
-	}
-	if hits.Load() != 0 {
-		t.Errorf("requests = %d, want none sent", hits.Load())
-	}
-}
-
-func TestAnUnlimitedRunHasNoRunCapAndNoDailyCap(t *testing.T) {
-	var hits atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
-		serveFile(t, "post_detail.json")(w, r)
-	}))
-	defer server.Close()
-	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.MaxRequestsPerRun = 2 })
-	c.log.earlier = 400
-	run := c.NewUnlimitedRun()
+	run := c.NewRun()
 
 	for range 3 {
 		if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
-			t.Fatalf("unlimited run refused: %v", err)
+			t.Fatalf("request refused: %v", err)
 		}
 	}
 
 	if hits.Load() != 3 || run.RequestsSent() != 3 {
 		t.Errorf("requests = %d (counted %d), want 3", hits.Load(), run.RequestsSent())
-	}
-	if _, err := c.NewRun().GetPostDetail(context.Background(), "DgYIAlyBaZ5"); !errors.Is(err, ErrLimitReached) {
-		t.Errorf("a normal run after it = %v, want the daily cap to still hold", err)
 	}
 }
 
@@ -542,47 +477,6 @@ func TestNoMoreRequestsAreInFlightThanTheConcurrencyAndTheyDoOverlap(t *testing.
 	}
 	if got := len(c.log.outcomes()); got != 9 {
 		t.Errorf("logged %d requests, want 9", got)
-	}
-}
-
-func TestTheRunCapHoldsWhenWorkersRaceForTheLastRequests(t *testing.T) {
-	server, _, hits := slowServer(t, 10*time.Millisecond)
-	c := newTestClient(t, server, func(cfg *WebConfig) {
-		cfg.Concurrency = 3
-		cfg.MaxRequestsPerRun = 5
-	})
-	run := c.NewRun()
-	var refused atomic.Int32
-
-	inParallel(10, func() {
-		_, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5")
-		switch {
-		case errors.Is(err, ErrLimitReached):
-			refused.Add(1)
-		case err != nil:
-			t.Error(err)
-		}
-	})
-
-	if hits.Load() != 5 || run.RequestsSent() != 5 || refused.Load() != 5 {
-		t.Errorf("sent %d (counted %d), refused %d; want 5 sent and 5 refused before sending", hits.Load(), run.RequestsSent(), refused.Load())
-	}
-}
-
-func TestTheDailyCapCountsRequestsStillInFlight(t *testing.T) {
-	server, _, hits := slowServer(t, 30*time.Millisecond)
-	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 3 })
-	c.log.earlier = 395
-
-	inParallel(10, func() {
-		_, err := c.NewRun().GetPostDetail(context.Background(), "DgYIAlyBaZ5")
-		if err != nil && !errors.Is(err, ErrLimitReached) {
-			t.Error(err)
-		}
-	})
-
-	if hits.Load() != 5 {
-		t.Errorf("sent %d, want 5: the daily cap of 400 with 395 already logged", hits.Load())
 	}
 }
 
@@ -725,8 +619,6 @@ func TestPreviewsShowEveryRequestWithItsValuesFilledIn(t *testing.T) {
 	}
 
 	want := []RequestPreview{
-		{"sign-in page, for csrftoken (only with no session or an expired one)", "GET", "/accounts/login/", "", "", ""},
-		{"sign-in as IG_USERNAME (the form is not shown: it carries the password)", "POST", "/api/v1/web/accounts/login/ajax/", "", "", ""},
 		{"page, for fb_dtsg and lsd (once per run)", "GET", "/", "", "", ""},
 		{"search, first page", "POST", "/graphql/query", "111", `{"after":null,"big":12345678901234567890,"data":{"count":12,"query":"#starwarsindo"}}`, ""},
 		{"search, next page", "POST", "/graphql/query", "111", `{"after":"NEXT_PAGE_CURSOR","big":12345678901234567890,"data":{"count":12,"query":"#starwarsindo"}}`, ""},
@@ -734,11 +626,8 @@ func TestPreviewsShowEveryRequestWithItsValuesFilledIn(t *testing.T) {
 		{"reels tab, next page", "POST", "/graphql/query", "222", `{"after":"NEXT_PAGE_CURSOR","data":{"page_size":12,"target_user_id":"1945400178"}}`, ""},
 		{"post detail", "GET", "/api/v1/media/4042015890504787577/info/", "", "", ""},
 	}
-	if !strings.Contains(previews[3].Form, "__a=1") || !strings.Contains(previews[3].Form, "fb_api_caller_class=RelayModern") {
-		t.Errorf("search form = %q, want the fixed fields", previews[3].Form)
-	}
-	if previews[1].Form != "" {
-		t.Errorf("sign-in form = %q, want it left out", previews[1].Form)
+	if !strings.Contains(previews[1].Form, "__a=1") || !strings.Contains(previews[1].Form, "fb_api_caller_class=RelayModern") {
+		t.Errorf("search form = %q, want the fixed fields", previews[1].Form)
 	}
 	for i := range previews {
 		previews[i].Form = ""

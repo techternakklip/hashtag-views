@@ -29,7 +29,6 @@ type IGRun struct {
 	QueuePosition int
 	CurrentOwner  string
 	Page          int
-	Unlimited     bool
 	StopRequested bool
 	CreatedAt     int64
 	StartedAt     int64
@@ -60,12 +59,12 @@ func NormalizeIGHashtag(tag string) (string, error) {
 	return strings.ToLower(strings.TrimPrefix(tag, "#")), nil
 }
 
-func StartIGRun(ctx context.Context, repo *store.Repository, tag string, unlimited bool, now time.Time) (int64, error) {
+func StartIGRun(ctx context.Context, repo *store.Repository, tag string, now time.Time) (int64, error) {
 	hashtag, err := NormalizeIGHashtag(tag)
 	if err != nil {
 		return 0, err
 	}
-	id, created, err := repo.IGCreateRun(ctx, hashtag, unlimited, now.Unix())
+	id, created, err := repo.IGCreateRun(ctx, hashtag, now.Unix())
 	if err != nil {
 		return 0, igInternal("start ig run", err)
 	}
@@ -202,7 +201,6 @@ func igRunFrom(row store.IGRunRow, positions map[int64]int) IGRun {
 		QueuePosition: positions[row.ID],
 		CurrentOwner:  row.CurrentOwner,
 		Page:          row.Page,
-		Unlimited:     row.Unlimited,
 		StopRequested: row.StopRequestedAt != 0,
 		CreatedAt:     row.CreatedAt,
 		StartedAt:     row.StartedAt,

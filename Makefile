@@ -1,4 +1,4 @@
-.PHONY: dev dev-backend dev-frontend build test vet fetch report export clean ig-probe ig-probe-check ig-probe-session ig-probe-login ig-probe-detail
+.PHONY: dev dev-backend dev-frontend build test vet fetch report export clean ig-probe ig-probe-check ig-probe-session ig-probe-detail
 
 HASHTAG ?= gta
 PLATFORMS ?= fb
@@ -49,10 +49,6 @@ ig-probe-check:
 # Two requests: read the page tokens with the session, then one search.
 ig-probe-session:
 	cd backend && go run ./cmd/meta-views ig-probe -session $(if $(tag),-tag=$(tag)) $(if $(keep),-keep)
-
-# Three requests: sign in as IG_USERNAME, save the session, read the page tokens with it.
-ig-probe-login:
-	cd backend && go run ./cmd/meta-views ig-probe -login
 
 # One search-mode run against real Instagram, in the terminal. keep=1 keeps the answers in data/probe-responses/.
 ig-probe:

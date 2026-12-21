@@ -39,7 +39,7 @@ func TestTwoQueuedRunsRunAtTheSameTime(t *testing.T) {
 	p.ServeBody(instagram.EndpointSearch, instagram.SearchKey("bikes", ""), page)
 	p.ServeBody(instagram.EndpointProfileReels, instagram.ProfileReelsKey(prince.ID, ""), []byte(fixture(t, "profile_clips_page1.json")))
 	meet := searchesMeet{FixtureProvider: p, arrived: &atomic.Int32{}, both: make(chan struct{})}
-	runner := service.NewIGRunner(w.repo, func(bool) service.IGRunProvider { return meet }, limits)
+	runner := service.NewIGRunner(w.repo, func() service.IGRunProvider { return meet }, limits)
 	cars, bikes := w.start(tag), w.start("bikes")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -83,7 +83,7 @@ func TestStoppingOneOfTwoRunningRunsLeavesTheOtherRunning(t *testing.T) {
 			runner.Stop(cars)
 		}
 	}}
-	runner = service.NewIGRunner(w.repo, func(bool) service.IGRunProvider { return stopCars }, limits)
+	runner = service.NewIGRunner(w.repo, func() service.IGRunProvider { return stopCars }, limits)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})

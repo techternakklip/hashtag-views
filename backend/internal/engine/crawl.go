@@ -61,9 +61,6 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 		case passedOldest || !result.HasNextPage || result.EndCursor == "":
 			markPending(pending, igdomain.ReelNotFound)
 			return refreshed, nil
-		case !within(page, limits.MaxProfilePages):
-			markPending(pending, igdomain.ReelLimitReached)
-			return refreshed, nil
 		case limits.StopProfileAfterEmptyPages > 0 && emptyPages >= limits.StopProfileAfterEmptyPages:
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil

@@ -147,23 +147,3 @@ func TestAStopDuringStepTwoEndsEveryWorkerAsCancelled(t *testing.T) {
 		}
 	}
 }
-
-func TestTheOwnerCapHoldsWithSeveralWorkers(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "",
-		reel("DgYIAlyBaZ5", 4042015890504787577, adelheid),
-		reel("DgL9b2vtei6", 4038591685913340090, prince),
-	)
-	w.adelheidPages()
-	w.princePages()
-	limits := withWorkers(3)
-	limits.MaxOwnersPerRun = 1
-
-	result := w.run(limits)
-
-	w.assertCalls(searchCall(""), reelsTabCall(adelheid, ""), reelsTabCall(adelheid, endCursorOf(t, "profile_clips_pinned_page1.json")))
-	if result.StopReason != igdomain.StopLimitReached {
-		t.Errorf("stop reason = %q, want limit_reached", result.StopReason)
-	}
-	assertReels(t, result, map[string]want{"DgYIAlyBaZ5": counted(4576), "DgL9b2vtei6": leftOut(igdomain.ReelLimitReached)})
-}
