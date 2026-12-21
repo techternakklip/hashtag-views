@@ -76,7 +76,10 @@ func NewPageTokens(fbDtsg, lsd, av string) (PageTokens, error) {
 
 func unescapeToken(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if decoded, err := url.QueryUnescape(raw); err == nil {
+	if !strings.Contains(raw, "%") {
+		return raw
+	}
+	if decoded, err := url.PathUnescape(raw); err == nil {
 		return decoded
 	}
 	return raw
