@@ -65,7 +65,7 @@ func Run(ctx context.Context, p instagram.Provider, tag string, limits Limits) (
 
 func RunWith(ctx context.Context, p instagram.Provider, tag string, limits Limits, opts Options) (Result, error) {
 	if !limits.valid() {
-		return Result{}, fmt.Errorf("engine: limits must not be negative, and search needs a page limit or an empty-page stop, got %+v", limits)
+		return Result{}, fmt.Errorf("%w, got %+v", ErrInvalidLimits, limits)
 	}
 	report := opts.Progress
 	if report == nil {
@@ -261,7 +261,9 @@ func stopReasonFor(err error) (igdomain.StopReason, bool) {
 	switch {
 	case errors.Is(err, instagram.ErrUnreachable):
 		return igdomain.StopUnreachable, true
-	case errors.Is(err, instagram.ErrStopRequested):
+	// A canceled context is the server shutting down: what was read is kept,
+	// as when a person stops the run.
+	case errors.Is(err, instagram.ErrStopRequested), errors.Is(err, context.Canceled):
 		return igdomain.StopCancelled, true
 	default:
 		return "", false

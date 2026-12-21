@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -65,6 +66,9 @@ func StartIGRun(ctx context.Context, repo *store.Repository, tag string, now tim
 		return 0, err
 	}
 	id, created, err := repo.IGCreateRun(ctx, hashtag, now.Unix())
+	if errors.Is(err, store.ErrIGQueueFull) {
+		return 0, newIGError(IGTooMany, fmt.Sprintf("Antrean Instagram penuh (paling banyak %d run menunggu atau berjalan). Tunggu sampai ada yang selesai, lalu coba lagi.", store.IGMaxOpenRuns), err)
+	}
 	if err != nil {
 		return 0, igInternal("start ig run", err)
 	}
@@ -149,6 +153,12 @@ func GetIGRun(ctx context.Context, repo *store.Repository, id int64) (IGRunDetai
 	return detail, nil
 }
 
+// igViewsRead tells a Reel whose views were read this run from one left
+// unchecked (blocked, cancelled, private, ...), which was not refreshed.
+func igViewsRead(status string) bool {
+	return status == string(igdomain.ReelCounted) || status == string(igdomain.ReelViewsHidden)
+}
+
 func igGatheredFrom(snapshots []store.IGSnapshotRow, total IGHashtagTotal) IGRunGathered {
 	isNew := map[string]bool{}
 	for _, r := range total.Reels {
@@ -162,9 +172,10 @@ func igGatheredFrom(snapshots []store.IGSnapshotRow, total IGHashtagTotal) IGRun
 		} else {
 			g.LeftOut[igdomain.ReelStatus(s.Status)]++
 		}
-		if isNew[s.Code] {
+		switch {
+		case isNew[s.Code]:
 			g.New++
-		} else {
+		case igViewsRead(s.Status):
 			g.Refreshed++
 		}
 	}

@@ -537,35 +537,28 @@ func TestARetryWaitDoesNotHoldUpOtherRequests(t *testing.T) {
 	}
 }
 
-func TestOnlyOneRequestIsInFlightAcrossRunsWhenTheConcurrencyIsOne(t *testing.T) {
-	server, counter, _ := slowServer(t, 20*time.Millisecond)
-	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 1 })
-	var clockMu sync.Mutex
-	c.sleep = func(ctx context.Context, d time.Duration) error {
-		clockMu.Lock()
-		defer clockMu.Unlock()
-		c.clock = c.clock.Add(d)
-		return nil
-	}
-	c.now = func() time.Time {
-		clockMu.Lock()
-		defer clockMu.Unlock()
-		return c.clock
-	}
+func TestEachRunHasItsOwnConcurrency(t *testing.T) {
+	server, counter, hits := slowServer(t, 40*time.Millisecond)
+	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 2 })
 
 	var wg sync.WaitGroup
-	for range 4 {
+	for range 3 {
 		run := c.NewRun()
 		wg.Go(func() {
-			if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
-				t.Error(err)
-			}
+			inParallel(4, func() {
+				if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
+					t.Error(err)
+				}
+			})
 		})
 	}
 	wg.Wait()
 
-	if most := counter.most.Load(); most != 1 {
-		t.Errorf("at most %d requests were in flight, want 1", most)
+	if most := counter.most.Load(); most <= 2 || most > 6 {
+		t.Errorf("at most %d requests were in flight across 3 runs with concurrency 2, want more than 2 (runs do not share slots) and no more than 6", most)
+	}
+	if hits.Load() != 12 {
+		t.Errorf("requests = %d, want 12", hits.Load())
 	}
 }
 

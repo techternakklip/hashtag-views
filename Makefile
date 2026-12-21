@@ -33,7 +33,7 @@ fetch:
 clean:
 	rm -rf bin backend/meta-views frontend/dist
 
-# Instagram, read by our own engine (session cookie of the dummy account). Search pages one at a time, then 3 owners at once.
+# Instagram, read by our own engine (session cookie of the dummy account). Search pages one at a time, then IG_CONCURRENCY owners at once.
 # Check the config and the cookie, print the requests a probe would send. Sends nothing.
 ig-probe-check:
 	cd backend && go run ./cmd/meta-views ig-probe -check $(if $(tag),-tag='$(tag)')

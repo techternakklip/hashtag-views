@@ -149,4 +149,6 @@ type VideoQueryOptions struct {
 	Search   string
 	Sort     string
 	Limit    int
+	// All returns every video, for an export; Limit is ignored.
+	All bool
 }

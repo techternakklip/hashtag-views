@@ -22,7 +22,7 @@ const tag = "cars"
 var (
 	adelheid = instagram.Owner{ID: "1945400178", Username: "adelheid_dagoat"}
 	prince   = instagram.Owner{ID: "9785350534", Username: "prince_flackoo"}
-	limits   = engine.Limits{StopSearchAfterEmptyPages: 5}
+	limits   = engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 25}
 )
 
 type searchItem struct {

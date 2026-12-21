@@ -19,7 +19,7 @@ const readyConfig = `{
   "user_agent": "Mozilla/5.0",
   "app_id": "936619743392459",
   "headers": {"X-ASBD-ID": "359341"},
-  "search": {"doc_id": "111", "friendly_name": "Search", "variables": {"data": {"query": "#{{tag}}"}, "after": "{{cursor}}"}},
+  "search": {"doc_id": "111", "friendly_name": "Search", "variables": {"data": {"query": "#{{tag}}", "search_session_id": "{{search_session_id}}"}, "after": "{{cursor}}"}},
   "profile_reels": {"doc_id": "222", "friendly_name": "Reels", "variables": {"data": {"target_user_id": "{{user_id}}"}, "after": "{{cursor}}"}},
   "pacing": {"concurrency": 3, "retry_after_seconds": 30, "timeout_seconds": 20},
   "limits": {"stop_search_after_empty_pages": 5, "stop_profile_after_empty_pages": 25}
@@ -139,9 +139,9 @@ func TestAnUnknownFieldIsRefused(t *testing.T) {
 
 func TestANextPageQueryCarriesTheCursorAndTheFirstPageNeedNot(t *testing.T) {
 	withNextPage := strings.Replace(readyConfig,
-		`"search": {"doc_id": "111", "friendly_name": "Search", "variables": {"data": {"query": "#{{tag}}"}, "after": "{{cursor}}"}},`,
-		`"search": {"doc_id": "111", "friendly_name": "Search", "variables": {"query": "#{{tag}}"},
-		  "next_page": {"doc_id": "333", "friendly_name": "SearchNext", "variables": {"after": "{{cursor}}", "query": "#{{tag}}"}}},`, 1)
+		`"search": {"doc_id": "111", "friendly_name": "Search", "variables": {"data": {"query": "#{{tag}}", "search_session_id": "{{search_session_id}}"}, "after": "{{cursor}}"}},`,
+		`"search": {"doc_id": "111", "friendly_name": "Search", "variables": {"query": "#{{tag}}", "search_session_id": "{{search_session_id}}"},
+		  "next_page": {"doc_id": "333", "friendly_name": "SearchNext", "variables": {"after": "{{cursor}}", "query": "#{{tag}}", "search_session_id": "{{search_session_id}}"}}},`, 1)
 
 	cfg, err := LoadInstagram(writeConfig(t, withNextPage), envOf(session))
 	if err != nil {
@@ -297,4 +297,13 @@ func TestANewlyCopiedCookieWinsOverTheSessionSavedFromTheOldOne(t *testing.T) {
 
 func envOf(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
+}
+
+func TestTheSearchMustUseANewSearchSessionPerRun(t *testing.T) {
+	fixed := strings.Replace(readyConfig, `"search_session_id": "{{search_session_id}}"`, `"search_session_id": "9ad8cc4f-e587-4273-8768-4389d19adeab"`, 1)
+
+	_, err := LoadInstagram(writeConfig(t, fixed), envOf(session))
+	if err == nil || !strings.Contains(err.Error(), "search.variables must contain {{search_session_id}}") {
+		t.Errorf("error = %v, want a fixed search session refused", err)
+	}
 }

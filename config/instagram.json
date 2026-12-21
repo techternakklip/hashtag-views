@@ -49,8 +49,8 @@
     "friendly_name": "PolarisKeywordSearchExplorePageRelayQuery",
     "variables": {
       "query": "#{{tag}}",
-      "search_session_id": "9ad8cc4f-e587-4273-8768-4389d19adeab",
-      "serp_session_id": "9ad8cc4f-e587-4273-8768-4389d19adeab"
+      "search_session_id": "{{search_session_id}}",
+      "serp_session_id": "{{search_session_id}}"
     },
     "next_page": {
       "doc_id": "28175842718758182",
@@ -59,8 +59,8 @@
         "after": "{{cursor}}",
         "first": 24,
         "query": "#{{tag}}",
-        "search_session_id": "9ad8cc4f-e587-4273-8768-4389d19adeab",
-        "serp_session_id": "9ad8cc4f-e587-4273-8768-4389d19adeab"
+        "search_session_id": "{{search_session_id}}",
+        "serp_session_id": "{{search_session_id}}"
       }
     }
   },

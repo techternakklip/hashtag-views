@@ -13,17 +13,19 @@ export function useInstagramOverview(tag: string, reloadKey: number) {
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: 'loading' });
+    // A reload keeps what is shown until the new answer is in, so the Reels
+    // list (and its filter) stays put. A new tag remounts the results.
+    setState((prev) => (prev.status === 'success' ? prev : { status: 'loading' }));
     fetchInstagramHashtag(tag, controller.signal)
       .then((overview) => {
         if (!controller.signal.aborted) setState({ status: 'success', overview });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setState({
+        setState((prev) => (prev.status === 'success' ? prev : {
           status: 'failure',
           message: err instanceof Error ? err.message : 'Gagal memuat hasil Instagram.',
-        });
+        }));
       });
     return () => controller.abort();
   }, [tag, reloadKey, retryTick]);

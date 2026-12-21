@@ -18,7 +18,7 @@ import (
 
 const tag = "cars"
 
-var defaultLimits = engine.Limits{StopSearchAfterEmptyPages: 5}
+var defaultLimits = engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 25}
 
 var (
 	adelheid = instagram.Owner{ID: "1945400178", Username: "adelheid_dagoat"}

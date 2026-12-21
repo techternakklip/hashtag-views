@@ -33,14 +33,31 @@ type IGReelState struct {
 
 const igSnapshotColumns = `run_id, hashtag, code, pk, owner_id, owner_username, caption, taken_at, play_count, status, source, created_at`
 
+// IGInsertSnapshots stores all the snapshots or none of them.
 func (r *Repository) IGInsertSnapshots(ctx context.Context, snapshots []IGSnapshotRow) error {
-	return igInsertSnapshots(ctx, r.db, snapshots)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin insert ig snapshots tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := igInsertSnapshots(ctx, tx, snapshots); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit ig snapshots: %w", err)
+	}
+	return nil
 }
 
-func igInsertSnapshots(ctx context.Context, q igQuerier, snapshots []IGSnapshotRow) error {
+func igInsertSnapshots(ctx context.Context, tx *sql.Tx, snapshots []IGSnapshotRow) error {
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT INTO ig_reel_snapshot (`+igSnapshotColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("prepare ig snapshot insert: %w", err)
+	}
+	defer stmt.Close()
 	for _, s := range snapshots {
-		_, err := q.ExecContext(ctx,
-			`INSERT INTO ig_reel_snapshot (`+igSnapshotColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		_, err := stmt.ExecContext(ctx,
 			s.RunID, s.Hashtag, s.Code, strconv.FormatUint(s.PK, 10), s.OwnerID, s.OwnerUsername, s.Caption, s.TakenAt,
 			nullableInt64(s.PlayCount), s.Status, s.Source, s.CreatedAt)
 		if err != nil {

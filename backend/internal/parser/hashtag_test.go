@@ -1,9 +1,11 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"meta-hashtag-views/internal/domain"
+	"meta-hashtag-views/internal/igdomain"
 )
 
 func TestNormalizeHashtag(t *testing.T) {
@@ -50,5 +52,17 @@ func TestParsePlatforms(t *testing.T) {
 
 	if _, err := ParsePlatforms("snapchat"); err == nil {
 		t.Fatal("expected error for unsupported platform")
+	}
+}
+
+func TestEveryInstagramHashtagIsAlsoAValidHashtagHere(t *testing.T) {
+	for _, tag := range []string{"cafe\u0301", "क्रिकेट", "สวัสดี", "top²", "gta_6"} {
+		if !igdomain.ValidHashtag(tag) {
+			t.Fatalf("%q is not a valid Instagram hashtag, fix the test", tag)
+		}
+		got, err := NormalizeHashtag("#" + tag)
+		if err != nil || got != strings.ToLower(tag) {
+			t.Errorf("NormalizeHashtag(%q) = %q, %v; want it accepted like Instagram accepts it", tag, got, err)
+		}
 	}
 }

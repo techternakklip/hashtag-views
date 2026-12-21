@@ -30,9 +30,9 @@ func failureIn(endpoint Endpoint, body []byte) *BlockedError {
 		return unrecognized(endpoint)
 	}
 	switch {
-	case p.Message == "checkpoint_required" || p.CheckpointURL != "":
+	case strings.EqualFold(p.Message, "checkpoint_required") || strings.EqualFold(p.Message, "challenge_required") || p.CheckpointURL != "":
 		return &BlockedError{Endpoint: endpoint, Reason: igdomain.StopCheckpoint}
-	case p.Message == "login_required" || p.RequireLogin:
+	case strings.EqualFold(p.Message, "login_required") || p.RequireLogin:
 		return &BlockedError{Endpoint: endpoint, Reason: igdomain.StopLoginRequired}
 	case strings.Contains(strings.ToLower(p.Message), "please wait a few minutes"):
 		return &BlockedError{Endpoint: endpoint, Reason: igdomain.StopRateLimited}

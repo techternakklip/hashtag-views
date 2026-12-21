@@ -66,7 +66,7 @@ func TestSearchPageReadsEveryItemWithItsOwnerAndCaption(t *testing.T) {
 }
 
 func TestProfileReelsPageReadsViewsAndPinnedReels(t *testing.T) {
-	page, err := parseProfileReelsPage(fixture(t, "profile_clips_pinned_page1.json"))
+	page, err := parseProfileReelsPage(fixture(t, "profile_clips_pinned_page1.json"), adelheidID)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -88,8 +88,22 @@ func TestProfileReelsPageReadsViewsAndPinnedReels(t *testing.T) {
 	}
 }
 
+const adelheidID = "1945400178"
+
+func TestAReelPinnedOnlyByACollaboratorIsNotPinnedOnTheOwnersTab(t *testing.T) {
+	page, err := parseProfileReelsPage(fixture(t, "profile_clips_pinned_page1.json"), "7000000001")
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	for i, r := range page.Reels {
+		if r.Pinned {
+			t.Errorf("reel %d (%s) pinned on the tab of 7000000001, want only the owner's own pins to count", i, r.Code)
+		}
+	}
+}
+
 func TestProfileReelsPageOfThreeStillHasANextPage(t *testing.T) {
-	page, err := parseProfileReelsPage(fixture(t, "profile_clips_pinned_page2.json"))
+	page, err := parseProfileReelsPage(fixture(t, "profile_clips_pinned_page2.json"), adelheidID)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -101,7 +115,7 @@ func TestProfileReelsPageOfThreeStillHasANextPage(t *testing.T) {
 func TestProfileReelsNullPlayCountStaysNull(t *testing.T) {
 	body := strings.Replace(string(fixture(t, "profile_clips_page1.json")), `"play_count": 43387`, `"play_count": null`, 1)
 
-	page, err := parseProfileReelsPage([]byte(body))
+	page, err := parseProfileReelsPage([]byte(body), adelheidID)
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -158,7 +172,7 @@ func TestFailureResponsesAreBlocks(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := parseSearchPage([]byte(tt.body))
 			assertBlocked(t, err, EndpointSearch, tt.reason)
-			_, err = parseProfileReelsPage([]byte(tt.body))
+			_, err = parseProfileReelsPage([]byte(tt.body), adelheidID)
 			assertBlocked(t, err, EndpointProfileReels, tt.reason)
 			_, err = parsePostDetail([]byte(tt.body))
 			assertBlocked(t, err, EndpointPostDetail, tt.reason)
@@ -176,8 +190,12 @@ func TestAShapeTheParserDoesNotKnowIsABlockNeverAnEmptyPage(t *testing.T) {
 			`{"data":{"xdt_fbsearch__top_serp_graphql_v2":{"edges":[],"page_info":{"has_next_page":false}}}}`},
 		{"search item without a code", func(b []byte) error { _, err := parseSearchPage(b); return err },
 			`{"data":{"xdt_fbsearch__top_serp_graphql":{"edges":[{"node":{"items":[{"pk":"1","media_type":2,"user":{"pk":"9","username":"a"}}]}}],"page_info":{"has_next_page":false}}}}`},
-		{"profile reels without page info", func(b []byte) error { _, err := parseProfileReelsPage(b); return err },
+		{"profile reels without page info", func(b []byte) error { _, err := parseProfileReelsPage(b, adelheidID); return err },
 			`{"data":{"fetch__XDTUserDict":{"clips_connection":{"edges":[]}}}}`},
+		{"search item whose code is not a shortcode", func(b []byte) error { _, err := parseSearchPage(b); return err },
+			`{"data":{"xdt_fbsearch__top_serp_graphql":{"edges":[{"node":{"items":[{"pk":"1","code":"x\"><img src=x>","media_type":2,"user":{"pk":"9","username":"a"}}]}}],"page_info":{"has_next_page":false}}}}`},
+		{"profile reel whose code is a URL", func(b []byte) error { _, err := parseProfileReelsPage(b, adelheidID); return err },
+			`{"data":{"fetch__XDTUserDict":{"clips_connection":{"edges":[{"node":{"media":{"pk":"1","code":"javascript:alert(1)"}}}],"page_info":{"has_next_page":false}}}}}`},
 		{"post detail with no items field", func(b []byte) error { _, err := parsePostDetail(b); return err },
 			`{"status":"ok"}`},
 	}

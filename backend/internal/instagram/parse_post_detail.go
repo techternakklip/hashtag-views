@@ -1,6 +1,10 @@
 package instagram
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"meta-hashtag-views/internal/igdomain"
+)
 
 type postDetailPayload struct {
 	Items  []postDetailItemPayload `json:"items"`
@@ -33,7 +37,7 @@ func parsePostDetail(body []byte) (PostDetail, error) {
 	it := p.Items[0]
 	pk, ok := it.PK.uint64()
 	owner, hasOwner := it.User.owner()
-	if !ok || it.Code == "" || it.MediaType == nil || !hasOwner {
+	if !ok || !igdomain.ValidShortcode(it.Code) || it.MediaType == nil || !hasOwner {
 		return PostDetail{}, unrecognized(EndpointPostDetail)
 	}
 	return PostDetail{

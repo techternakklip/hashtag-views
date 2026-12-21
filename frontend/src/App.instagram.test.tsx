@@ -485,3 +485,83 @@ describe('Instagram run polling and start errors', () => {
     expect(screen.getByText('Gagal menghentikan.')).toBeTruthy();
   });
 });
+
+describe('Instagram results reloads', () => {
+  it('reloads the history when the run moves on, not on a poll error, a retry or closing the panel', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let historyReads = 0;
+    let phase: 'running' | 'error' | 'succeeded' = 'running';
+    mockServer((path) => {
+      if (path === '/api/hashtags?platform=instagram') return json({ hashtags: [{ hashtag: tag }] });
+      if (path === runsPath) return json({ runs: [run('running')] });
+      if (path === `${hashtagPath}/history`) {
+        historyReads += 1;
+        return json({ hashtag: tag, runs: [] });
+      }
+      if (path === `${runsPath}/1`) {
+        if (phase === 'error') return json({ error: 'Gagal memuat status.' }, 500);
+        return json(detail(run(phase, phase === 'succeeded' ? { finishedAt: now } : {})));
+      }
+    });
+
+    await act(async () => { render(<App />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS * 2); });
+    expect(screen.getByText('Menghitung views #starwars di Instagram')).toBeTruthy();
+    const settled = historyReads;
+
+    phase = 'error';
+    await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS * 2); });
+    expect(screen.getByText('Gagal memuat status.')).toBeTruthy();
+    phase = 'running';
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Coba lagi' })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS * 2); });
+    expect(historyReads).toBe(settled);
+
+    phase = 'succeeded';
+    await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS * 2); });
+    expect(screen.getByText('Run #starwars selesai')).toBeTruthy();
+    expect(historyReads).toBeGreaterThan(settled);
+    const afterFinish = historyReads;
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tutup' })); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS * 2); });
+    expect(historyReads).toBe(afterFinish);
+  });
+
+  it('keeps the results shown while they reload after a run ends', async () => {
+    let overviewReads = 0;
+    let finish: (response: Response) => void = () => {};
+    mockServer((path, init) => {
+      if (path === '/api/hashtags?platform=instagram') return json({ hashtags: [{ hashtag: tag }] });
+      if (path === runsPath && init?.method === 'POST') return json({ id: 1 }, 202);
+      if (path === `${runsPath}/1`) return json(detail(run('succeeded', { finishedAt: now })));
+      if (path === hashtagPath) {
+        overviewReads += 1;
+        if (overviewReads > 1) return new Promise<Response>((resolve) => { finish = resolve; });
+        return json({ hashtag: tag, total: null, lastRun: null, activeRun: null });
+      }
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Belum ada Reels tersimpan untuk #starwars.')).toBeTruthy();
+    await submit('Instagram');
+    expect(await screen.findByText('Run #starwars selesai')).toBeTruthy();
+    await vi.waitFor(() => expect(overviewReads).toBeGreaterThan(1));
+    await act(async () => {});
+    expect(screen.queryByText('Memuat hasil Reels…')).toBeNull();
+    await act(async () => finish(json({ hashtag: tag, total: null, lastRun: null, activeRun: null })));
+  });
+
+  it('does not reload the hashtag list just because a running run was restored', async () => {
+    const fetch = mockServer((path) => {
+      if (path === '/api/hashtags?platform=instagram') return json({ hashtags: [{ hashtag: tag }] });
+      if (path === runsPath) return json({ runs: [run('running')] });
+      if (path === `${runsPath}/1`) return json(detail(run('running')));
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Menghitung views #starwars di Instagram')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Riwayat pengecekan #starwars' })).toBeTruthy();
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/hashtags?platform=instagram')).toHaveLength(1);
+  });
+});

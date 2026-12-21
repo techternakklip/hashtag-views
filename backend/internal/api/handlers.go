@@ -42,6 +42,7 @@ type Handler struct {
 	tikTokPaceMu      sync.Mutex
 	lastTikTokReqAt   time.Time
 	instagram         *InstagramRuns
+	igStarts          igStartLimiter
 	logger            *slog.Logger
 }
 
@@ -600,7 +601,7 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 		videos, err = h.repo.ListHashtagVideos(r.Context(), tag, domain.VideoQueryOptions{
 			Platform: string(platform),
 			Sort:     "views_desc",
-			Limit:    2000,
+			All:      true,
 		})
 		if err != nil {
 			h.internalError(w, "gagal mengambil video untuk export", err)

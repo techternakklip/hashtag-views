@@ -64,10 +64,13 @@ func GetIGHashtagHistory(ctx context.Context, repo *store.Repository, tag string
 		if !ok {
 			continue
 		}
-		h.Found++
-		if firstRun[s.Code] == s.RunID {
+		if s.Source == string(igdomain.SourceSearch) {
+			h.Found++
+		}
+		switch {
+		case firstRun[s.Code] == s.RunID:
 			h.New++
-		} else {
+		case igViewsRead(s.Status):
 			h.Refreshed++
 		}
 		if s.Status == string(igdomain.ReelCounted) && s.PlayCount != nil {

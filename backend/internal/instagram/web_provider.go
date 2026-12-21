@@ -3,6 +3,7 @@ package instagram
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -226,11 +227,16 @@ type WebClient struct {
 	now   func() time.Time
 	sleep func(context.Context, time.Duration) error
 
-	slots chan struct{}
-
 	mu sync.Mutex
 
 	saveMu sync.Mutex
+
+	// The account's block latch: every block bumps blockGen. A run made
+	// before the latest block sends nothing more, so no other request reaches
+	// the blocked account while the runner stops the runs.
+	blockMu   sync.Mutex
+	blockGen  int64
+	blockedBy BlockedError
 
 	hookMu       sync.Mutex
 	unrecognized func(endpoint Endpoint, status int, body []byte)
@@ -257,21 +263,23 @@ func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClien
 		},
 		now:   time.Now,
 		sleep: sleepContext,
-		slots: make(chan struct{}, max(1, cfg.Concurrency)),
 	}
 }
 
-func (c *WebClient) takeSlot(ctx context.Context) error {
+// takeSlot waits for one of the run's own request slots: each run sends at
+// most pacing.concurrency requests at once, so with 3 runs at once up to
+// 3 × concurrency requests can be in flight on the account.
+func (p *WebProvider) takeSlot(ctx context.Context) error {
 	select {
-	case c.slots <- struct{}{}:
+	case p.slots <- struct{}{}:
 		return nil
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	}
 }
 
-func (c *WebClient) freeSlot() {
-	<-c.slots
+func (p *WebProvider) freeSlot() {
+	<-p.slots
 }
 
 func (c *WebClient) cookie(name string) string {
@@ -293,6 +301,30 @@ func (c *WebClient) hand(fn func(endpoint Endpoint, status int, body []byte), en
 	c.hookMu.Lock()
 	defer c.hookMu.Unlock()
 	fn(endpoint, status, body)
+}
+
+func (c *WebClient) tripBlock(blocked *BlockedError) {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	c.blockGen++
+	c.blockedBy = *blocked
+}
+
+func (c *WebClient) blockGeneration() int64 {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	return c.blockGen
+}
+
+// blockedSince reports the latest block if one came after the run was made.
+func (c *WebClient) blockedSince(gen int64) error {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	if c.blockGen == gen {
+		return nil
+	}
+	blocked := c.blockedBy
+	return fmt.Errorf("an earlier request on the account was blocked: %w", &blocked)
 }
 
 func (c *WebClient) KeepSessionWith(onSessionChanged func(SessionCookie)) {
@@ -339,12 +371,29 @@ func sameCookies(a, b []*http.Cookie) bool {
 }
 
 func (c *WebClient) NewRun() *WebProvider {
-	return &WebProvider{client: c}
+	return &WebProvider{
+		client: c, slots: make(chan struct{}, max(1, c.cfg.Concurrency)), blockGen: c.blockGeneration(),
+		searchSession: newSearchSessionID(),
+	}
+}
+
+// newSearchSessionID makes a random UUID (version 4) for one run's search, as
+// the browser makes one per search: parallel runs never share a search session
+// and no fixed ID marks every request.
+func newSearchSessionID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 type WebProvider struct {
-	client *WebClient
-	sent   int
+	client        *WebClient
+	slots         chan struct{}
+	blockGen      int64
+	searchSession string
+	sent          int
 
 	sessionMu sync.Mutex
 	tokens    PageTokens
@@ -401,7 +450,7 @@ func (p *WebProvider) RequestsSent() int {
 func (p *WebProvider) SearchHashtag(ctx context.Context, tag, cursor string) (SearchPage, error) {
 	return withSession(ctx, p, func(ctx context.Context, tokens PageTokens) (SearchPage, error) {
 		build := func(ctx context.Context) (*http.Request, error) {
-			return p.client.graphQLRequest(ctx, p.client.cfg.Search, tokens, map[string]string{"tag": tag}, cursor)
+			return p.client.graphQLRequest(ctx, p.client.cfg.Search, tokens, map[string]string{"tag": tag, "search_session_id": p.searchSession}, cursor)
 		}
 		return fetch(ctx, p, EndpointSearch, build, parseSearchPage)
 	})
@@ -412,7 +461,9 @@ func (p *WebProvider) ListProfileReels(ctx context.Context, userID, cursor strin
 		build := func(ctx context.Context) (*http.Request, error) {
 			return p.client.graphQLRequest(ctx, p.client.cfg.ProfileReels, tokens, map[string]string{"user_id": userID}, cursor)
 		}
-		return fetch(ctx, p, EndpointProfileReels, build, parseProfileReelsPage)
+		return fetch(ctx, p, EndpointProfileReels, build, func(body []byte) (ProfileReelsPage, error) {
+			return parseProfileReelsPage(body, userID)
+		})
 	})
 }
 
@@ -457,12 +508,15 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	var zero T
 	c := p.client
 
-	if err := c.takeSlot(ctx); err != nil {
+	if err := p.takeSlot(ctx); err != nil {
 		return zero, false, err
 	}
-	defer c.freeSlot()
+	defer p.freeSlot()
 
 	if err := context.Cause(ctx); err != nil {
+		return zero, false, err
+	}
+	if err := c.blockedSince(p.blockGen); err != nil {
 		return zero, false, err
 	}
 
@@ -507,6 +561,10 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	value, err := classify(endpoint, status, location, body, parse)
 	if err == nil {
 		c.keepNewerCookies(setCookies)
+	}
+	if blocked, ok := errors.AsType[*BlockedError](err); ok && blocked.Reason.IsBlock() {
+		// Before the deferred freeSlot, so no waiting worker sends first.
+		c.tripBlock(blocked)
 	}
 	record.Outcome, record.Detail = outcomeOf(err)
 	if blocked, ok := errors.AsType[*BlockedError](err); ok {
@@ -563,10 +621,14 @@ func classify[T any](endpoint Endpoint, status int, location string, body []byte
 		}
 	case status == http.StatusTooManyRequests:
 		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopRateLimited}
-	case status >= 200 && status < 300:
-		if blocked := metaFailureIn(endpoint, body); blocked != nil {
-			return zero, blocked
-		}
+	case status == http.StatusUnauthorized:
+		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopLoginRequired}
+	}
+	// Meta's "for (;;);{...}" errors come with a 2xx or with a 4xx.
+	if blocked := metaFailureIn(endpoint, body); blocked != nil {
+		return zero, blocked
+	}
+	if status >= 200 && status < 300 {
 		return parse(body)
 	}
 
@@ -728,10 +790,11 @@ func (c WebConfig) Previews(tag, userID, code string) ([]RequestPreview, error) 
 		previews = append(previews, RequestPreview{Name: name, Method: http.MethodPost, Path: c.GraphQLPath, DocID: q.DocID, Variables: string(variables), Form: c.graphQLForm(q, variables).Encode()})
 		return nil
 	}
-	if err := graphQL("search, first page", c.Search, map[string]string{"tag": tag}, ""); err != nil {
+	searchSession := newSearchSessionID()
+	if err := graphQL("search, first page", c.Search, map[string]string{"tag": tag, "search_session_id": searchSession}, ""); err != nil {
 		return nil, err
 	}
-	if err := graphQL("search, next page", c.Search, map[string]string{"tag": tag}, nextCursor); err != nil {
+	if err := graphQL("search, next page", c.Search, map[string]string{"tag": tag, "search_session_id": searchSession}, nextCursor); err != nil {
 		return nil, err
 	}
 	if err := graphQL("reels tab, first page", c.ProfileReels, map[string]string{"user_id": userID}, ""); err != nil {

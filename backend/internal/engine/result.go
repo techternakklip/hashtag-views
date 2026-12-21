@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"errors"
+
 	"meta-hashtag-views/internal/igdomain"
 	"meta-hashtag-views/internal/instagram"
 )
@@ -11,8 +13,12 @@ type Limits struct {
 	OwnerWorkers               int
 }
 
+// ErrInvalidLimits means a stop rule is missing: both the search and every
+// Reels tab need an empty-page stop, or a run could page forever.
+var ErrInvalidLimits = errors.New("engine: stop_search_after_empty_pages and stop_profile_after_empty_pages must be at least 1, and workers must not be negative")
+
 func (l Limits) valid() bool {
-	return l.StopSearchAfterEmptyPages > 0 && l.StopProfileAfterEmptyPages >= 0 && l.OwnerWorkers >= 0
+	return l.StopSearchAfterEmptyPages > 0 && l.StopProfileAfterEmptyPages > 0 && l.OwnerWorkers >= 0
 }
 
 type Reel struct {

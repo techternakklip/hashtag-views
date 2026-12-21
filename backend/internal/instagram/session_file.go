@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const sessionOriginPrefix = "from:"
@@ -41,15 +42,41 @@ func WriteSessionFile(path string, session, copied SessionCookie) error {
 		return fmt.Errorf("save the session: %w", err)
 	}
 	content := sessionOriginPrefix + fingerprint(copied) + "\n" + session.raw()
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, []byte(content), 0o600); err != nil {
+	// A temp file of its own (CreateTemp makes it 0600) in the same folder, so
+	// serve and ig-probe saving at once never write into the same file, and the
+	// rename swaps in a whole file.
+	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return fmt.Errorf("save the session: %w", err)
 	}
-	if err := os.Rename(temp, path); err != nil {
-		os.Remove(temp)
+	defer os.Remove(temp.Name())
+	_, err = temp.WriteString(content)
+	if err == nil {
+		err = temp.Sync()
+	}
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = renameOver(temp.Name(), path)
+	}
+	if err != nil {
 		return fmt.Errorf("save the session: %w", err)
 	}
 	return nil
+}
+
+// renameOver retries for a while when Windows refuses to replace a file that
+// another rename is replacing at the same moment ("Access is denied").
+func renameOver(from, to string) error {
+	var err error
+	for try := range 20 {
+		if err = os.Rename(from, to); err == nil || !errors.Is(err, fs.ErrPermission) {
+			return err
+		}
+		time.Sleep(time.Duration(try+1) * 5 * time.Millisecond)
+	}
+	return err
 }
 
 func fingerprint(c SessionCookie) string {

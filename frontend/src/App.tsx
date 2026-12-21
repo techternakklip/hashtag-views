@@ -17,7 +17,11 @@ export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('simple');
   const [showSimpleVideos, setShowSimpleVideos] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('videos');
-  const [instagramRevision, setInstagramRevision] = useState(0);
+  // Bumped per hashtag when one of its runs ends, so only that hashtag reloads.
+  const [instagramRevisions, setInstagramRevisions] = useState<Record<string, number>>({});
+  // The last run seen for each hashtag (id and status): the history reloads when
+  // it changes, not on a poll error or when the run panel is closed.
+  const [instagramRunKeys, setInstagramRunKeys] = useState<Record<string, string>>({});
 
   const {
     enabledPlatforms,
@@ -52,23 +56,26 @@ export function App() {
 
   const showInstagram = displayedPlatform === 'instagram';
   const instagramSelected = showInstagram && activePlatform === 'instagram' && !isBootstrapping;
-  const instagram = useInstagramRun(instagramSelected, () => {
-    setInstagramRevision((revision) => revision + 1);
+  const instagram = useInstagramRun(instagramSelected, (hashtag) => {
+    setInstagramRevisions((revisions) => ({ ...revisions, [hashtag]: (revisions[hashtag] ?? 0) + 1 }));
+    void refreshInstagramTags();
   });
   const instagramRunId = instagram.detail?.run.id;
   const instagramRunTag = instagram.detail?.run.hashtag;
   const instagramRunActive = instagram.status === 'queued' || instagram.status === 'running';
-  const instagramHistoryKey = selectedTag === instagramRunTag
-    ? `${instagramRevision}:${instagramRunId}:${instagram.status}`
-    : String(instagramRevision);
+  const instagramRunStatus = instagram.detail?.run.status;
+  const instagramRevision = (selectedTag && instagramRevisions[selectedTag]) || 0;
+  const instagramHistoryKey = `${instagramRevision}:${(selectedTag && instagramRunKeys[selectedTag]) || ''}`;
+
+  useEffect(() => {
+    if (!instagramRunTag || instagramRunId === undefined || !instagramRunStatus) return;
+    const key = `${instagramRunId}:${instagramRunStatus}`;
+    setInstagramRunKeys((keys) => (keys[instagramRunTag] === key ? keys : { ...keys, [instagramRunTag]: key }));
+  }, [instagramRunTag, instagramRunId, instagramRunStatus]);
 
   useEffect(() => {
     if (instagramSelected && instagramRunActive && instagramRunId && instagramRunTag) selectTag(instagramRunTag);
   }, [instagramSelected, instagramRunActive, instagramRunId, instagramRunTag, selectTag]);
-
-  useEffect(() => {
-    if (instagramSelected && instagramRunId !== undefined) void refreshInstagramTags();
-  }, [instagramSelected, instagramRunId, instagramRevision, refreshInstagramTags]);
 
   const startInstagram = (tag: string) => {
     if ((instagram.status === 'queued' || instagram.status === 'running') &&
@@ -76,7 +83,7 @@ export function App() {
       selectTag(instagramRunTag);
       return;
     }
-    void instagram.start(tag);
+    void instagram.start(tag).then(() => refreshInstagramTags());
   };
 
   const topVideoViews = useMemo(() => {

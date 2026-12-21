@@ -153,6 +153,24 @@ func (r *IGRunner) haltAll(ctx context.Context, blockedID int64, reason igdomain
 	return nil
 }
 
+// The request log only feeds ig-probe's last-24-hours count; rows older than
+// igRequestLogKeep are removed, checked every igPruneEvery.
+const (
+	igRequestLogKeep = 30 * 24 * time.Hour
+	igPruneEvery     = 6 * time.Hour
+)
+
+func PruneIGRequestLog(ctx context.Context, repo *store.Repository, now time.Time) error {
+	n, err := repo.IGDeleteRequestLogBefore(ctx, now.Add(-igRequestLogKeep).Unix())
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		slog.Info("old instagram request log rows removed", "rows", n)
+	}
+	return nil
+}
+
 func FailInterruptedIGRuns(ctx context.Context, repo *store.Repository, now time.Time) error {
 	n, err := repo.IGFailRunningRuns(ctx, igInterruptedRunMessage, now.Unix())
 	if err != nil {
@@ -220,7 +238,14 @@ func (r *IGRunner) beginSearch(id int64) func(context.Context) (context.Context,
 
 func (r *IGRunner) Loop(ctx context.Context) {
 	defer r.runs.Wait()
+	var pruned time.Time
 	for {
+		if now := r.now(); now.Sub(pruned) >= igPruneEvery {
+			if err := PruneIGRequestLog(ctx, r.repo, now); err != nil {
+				slog.Error("instagram request log", "error", err)
+			}
+			pruned = now
+		}
 		if err := r.StartQueued(ctx); err != nil {
 			slog.Error("instagram runner", "error", err)
 		}

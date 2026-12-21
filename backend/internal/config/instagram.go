@@ -212,14 +212,14 @@ func (f instagramFile) problems() []string {
 			queryProblems(name+".next_page", *q.NextPage, append(placeholders, "{{cursor}}")...)
 		}
 	}
-	checkQuery := func(name string, q queryFile, value string) {
+	checkQuery := func(name string, q queryFile, values ...string) {
 		if q.NextPage != nil {
-			queryProblems(name, q, value)
+			queryProblems(name, q, values...)
 			return
 		}
-		queryProblems(name, q, value, "{{cursor}}")
+		queryProblems(name, q, append(values, "{{cursor}}")...)
 	}
-	checkQuery("search", f.Search, "{{tag}}")
+	checkQuery("search", f.Search, "{{tag}}", "{{search_session_id}}")
 	checkQuery("profile_reels", f.ProfileReels, "{{user_id}}")
 
 	pacing := f.Pacing

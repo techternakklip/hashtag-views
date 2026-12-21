@@ -94,7 +94,7 @@ func (p *FixtureProvider) ListProfileReels(ctx context.Context, userID, cursor s
 	if err != nil {
 		return ProfileReelsPage{}, err
 	}
-	return parseProfileReelsPage(body)
+	return parseProfileReelsPage(body, userID)
 }
 
 func (p *FixtureProvider) GetPostDetail(ctx context.Context, code string) (PostDetail, error) {

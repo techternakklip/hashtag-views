@@ -12,6 +12,7 @@ func searchReels(ctx context.Context, p instagram.Provider, tag string, limits L
 	var reels []Reel
 	seen := map[string]bool{}
 	cursor := ""
+	cursors := map[string]bool{}
 	emptyPages := 0
 	for page := 0; ; page++ {
 		if cause := context.Cause(ctx); cause != nil {
@@ -50,9 +51,14 @@ func searchReels(ctx context.Context, p instagram.Provider, tag string, limits L
 		if !result.HasNextPage || result.EndCursor == "" {
 			break
 		}
-		if limits.StopSearchAfterEmptyPages > 0 && emptyPages >= limits.StopSearchAfterEmptyPages {
+		if emptyPages >= limits.StopSearchAfterEmptyPages {
 			break
 		}
+		if result.EndCursor == cursor || cursors[result.EndCursor] {
+			// Instagram sent a cursor it already sent: the next pages would repeat.
+			break
+		}
+		cursors[cursor] = true
 		cursor = result.EndCursor
 	}
 	return reels, nil

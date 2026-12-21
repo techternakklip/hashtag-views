@@ -12,7 +12,8 @@ export function useInstagramHistory(tag: string, reloadKey: string) {
 
   useEffect(() => {
     const ac = new AbortController();
-    setStatus('loading');
+    // A reload keeps the list shown until the new answer is in.
+    setStatus((prev) => (prev === 'success' || prev === 'empty' ? prev : 'loading'));
     fetchInstagramHistory(tag, ac.signal)
       .then((history) => {
         if (ac.signal.aborted) return;
