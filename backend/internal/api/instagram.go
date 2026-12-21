@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
+	"errors"
+	"fmt"
+	"math"
 	"mime"
 	"net/http"
 	"strconv"
@@ -17,7 +19,6 @@ import (
 const maxIGStartRunBody = 4 << 10
 
 type InstagramRuns struct {
-	Unlimited    bool
 	Wake         func()
 	Stop         func(id int64)
 	FinishSearch func(context.Context, int64) error
@@ -56,7 +57,6 @@ type igRunPayload struct {
 	QueuePosition *int    `json:"queuePosition"`
 	CurrentOwner  *string `json:"currentOwner"`
 	Page          int     `json:"page"`
-	Unlimited     bool    `json:"unlimited"`
 	StopRequested bool    `json:"stopRequested"`
 	CreatedAt     string  `json:"createdAt"`
 	StartedAt     *string `json:"startedAt"`
@@ -157,7 +157,7 @@ func (h *Handler) instagramReady(w http.ResponseWriter) bool {
 	return true
 }
 
-func writeIGError(w http.ResponseWriter, err error) {
+func (h *Handler) writeIGError(w http.ResponseWriter, err error) {
 	switch service.IGErrorKindOf(err) {
 	case service.IGBadRequest:
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -165,8 +165,10 @@ func writeIGError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, err.Error())
 	case service.IGConflict:
 		writeError(w, http.StatusConflict, err.Error())
+	case service.IGTooMany:
+		writeError(w, http.StatusTooManyRequests, err.Error())
 	default:
-		slog.Error("instagram request failed", "error", err)
+		h.logger.Error("instagram request failed", "error", err, "cause", errors.Unwrap(err))
 		writeError(w, http.StatusInternalServerError, "Terjadi kesalahan di server. Coba lagi; kalau terulang, beri tahu developer.")
 	}
 }
@@ -195,9 +197,17 @@ func (h *Handler) StartIGRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Isi permintaan tidak bisa dibaca.")
 		return
 	}
-	id, err := service.StartIGRun(r.Context(), h.repo, req.Hashtag, h.instagram.Unlimited, time.Now())
+	at := h.nowFn()
+	if wait, ok := h.igStarts.take(at); !ok {
+		seconds := int(math.Ceil(wait.Seconds()))
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		writeError(w, http.StatusTooManyRequests, fmt.Sprintf("Terlalu banyak run Instagram dimulai (paling banyak %d per menit). Coba lagi dalam %d detik.", igMaxStartsPerWindow, seconds))
+		return
+	}
+	id, err := service.StartIGRun(r.Context(), h.repo, req.Hashtag, time.Now())
 	if err != nil {
-		writeIGError(w, err)
+		h.igStarts.undo(at)
+		h.writeIGError(w, err)
 		return
 	}
 	if h.instagram.Wake != nil {
@@ -221,7 +231,7 @@ func (h *Handler) StopIGRun(w http.ResponseWriter, r *http.Request) {
 	}
 	running, err := service.StopIGRun(r.Context(), h.repo, id, time.Now())
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	if running && h.instagram.Stop != nil {
@@ -248,7 +258,7 @@ func (h *Handler) FinishIGSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.instagram.FinishSearch(r.Context(), id); err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, igRunIDResponse{ID: id})
@@ -260,7 +270,7 @@ func (h *Handler) ListIGRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	runs, err := service.ListIGRuns(r.Context(), h.repo)
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := igRunListResponse{Runs: make([]igRunPayload, 0, len(runs))}
@@ -281,7 +291,7 @@ func (h *Handler) GetIGRun(w http.ResponseWriter, r *http.Request) {
 	}
 	detail, err := service.GetIGRun(r.Context(), h.repo, id)
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := igRunDetailResponse{Run: igRunFrom(detail.Run), Events: []igRunEventPayload{}, ActiveOwners: []igActiveOwnerPayload{}}
@@ -313,7 +323,7 @@ func (h *Handler) GetIGHashtag(w http.ResponseWriter, r *http.Request) {
 	}
 	overview, err := service.GetIGHashtag(r.Context(), h.repo, r.PathValue("tag"), time.Now())
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := igHashtagResponse{Hashtag: overview.Hashtag}
@@ -337,7 +347,7 @@ func (h *Handler) GetIGHashtagHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	history, err := service.GetIGHashtagHistory(r.Context(), h.repo, r.PathValue("tag"))
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := igHistoryResponse{Hashtag: history.Hashtag, Runs: make([]igHistoryRunPayload, 0, len(history.Runs))}
@@ -356,7 +366,7 @@ func igRunFrom(run service.IGRun) igRunPayload {
 		StopReason: igOptional(string(run.StopReason)), ErrorMessage: igOptional(run.ErrorMessage), Step: igOptional(run.Step),
 		OwnersDone: run.OwnersDone, OwnersTotal: run.OwnersTotal, OwnersSkipped: run.OwnersSkipped,
 		ReelsFound: run.ReelsFound, ReelsRead: run.ReelsRead, SearchPages: run.SearchPages, RequestsSent: run.RequestsSent,
-		CurrentOwner: igOptional(run.CurrentOwner), Page: run.Page, Unlimited: run.Unlimited, StopRequested: run.StopRequested,
+		CurrentOwner: igOptional(run.CurrentOwner), Page: run.Page, StopRequested: run.StopRequested,
 		CreatedAt: igTime(run.CreatedAt), StartedAt: igOptionalTime(run.StartedAt), SearchedAt: igOptionalTime(run.SearchedAt),
 		ProgressAt: igOptionalTime(run.ProgressAt), FinishedAt: igOptionalTime(run.FinishedAt),
 	}
@@ -373,7 +383,7 @@ func igTotalFrom(t service.IGHashtagTotal) *igTotalPayload {
 	}
 	for _, r := range t.Reels {
 		p.Reels = append(p.Reels, igTotalReelPayload{
-			Code: r.Code, Permalink: "https://www.instagram.com/reel/" + r.Code + "/", OwnerUsername: r.OwnerUsername,
+			Code: r.Code, Permalink: igdomain.ReelPermalink(r.Code), OwnerUsername: r.OwnerUsername,
 			Caption: r.Caption, TakenAt: igTime(r.TakenAt), Views: r.Views, CountedAt: igOptionalTime(r.CountedAt),
 			Status: string(r.Status), CheckedAt: igTime(r.CheckedAt), New: r.New, SeenThisRun: r.SeenThisRun,
 		})

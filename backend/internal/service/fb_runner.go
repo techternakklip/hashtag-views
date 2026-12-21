@@ -17,6 +17,8 @@ const fbInterruptedRunMessage = "Server berhenti saat run berjalan. Mulai run la
 
 const fbRecentEvents = 5
 
+const fbMaxActiveRuns = 3
+
 type FBRunEvent struct {
 	At      int64
 	Kind    string
@@ -43,7 +45,7 @@ type fbLiveRun struct {
 
 type FBRunner struct {
 	repo        *store.Repository
-	newProvider func(unlimited bool) FBRunProvider
+	newProvider func() FBRunProvider
 	limits      fbengine.Limits
 	now         func() time.Time
 	wake        chan struct{}
@@ -55,7 +57,7 @@ type FBRunner struct {
 	active map[int64][]FBActiveOwner
 }
 
-func NewFBRunner(repo *store.Repository, newProvider func(unlimited bool) FBRunProvider, limits fbengine.Limits) *FBRunner {
+func NewFBRunner(repo *store.Repository, newProvider func() FBRunProvider, limits fbengine.Limits) *FBRunner {
 	return &FBRunner{
 		repo:        repo,
 		newProvider: newProvider,
@@ -132,6 +134,52 @@ func (r *FBRunner) forgetRun(id int64) {
 	delete(r.live, id)
 	delete(r.events, id)
 	delete(r.active, id)
+	r.Wake()
+}
+
+func (r *FBRunner) activeRuns() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.live)
+}
+
+func (r *FBRunner) haltAll(ctx context.Context, blockedID int64, reason igdomain.StopReason) error {
+	cause := fmt.Errorf("another run was blocked: %w", &facebook.BlockedError{Reason: reason})
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, live := range r.live {
+		if id != blockedID {
+			live.stop(cause)
+			live.cancelSearch = nil
+		}
+	}
+	queued, err := r.repo.FBRunsWithStatus(ctx, string(igdomain.RunQueued))
+	if err != nil {
+		return err
+	}
+	at := r.now().Unix()
+	for _, run := range queued {
+		if _, err := r.repo.FBStopQueuedRun(ctx, run.ID, string(reason), at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const (
+	fbRequestLogKeep = 30 * 24 * time.Hour
+	fbPruneEvery     = 6 * time.Hour
+)
+
+func PruneFBRequestLog(ctx context.Context, repo *store.Repository, now time.Time) error {
+	n, err := repo.FBDeleteRequestLogBefore(ctx, now.Add(-fbRequestLogKeep).Unix())
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		slog.Info("old facebook request log rows removed", "rows", n)
+	}
+	return nil
 }
 
 func (r *FBRunner) Wake() {
@@ -190,7 +238,14 @@ func (r *FBRunner) beginSearch(id int64) func(context.Context) (context.Context,
 
 func (r *FBRunner) Loop(ctx context.Context) {
 	defer r.runs.Wait()
+	var pruned time.Time
 	for {
+		if now := r.now(); now.Sub(pruned) >= fbPruneEvery {
+			if err := PruneFBRequestLog(ctx, r.repo, now); err != nil {
+				slog.Error("facebook request log", "error", err)
+			}
+			pruned = now
+		}
 		if err := r.StartQueued(ctx); err != nil {
 			slog.Error("facebook runner", "error", err)
 		}
@@ -209,7 +264,7 @@ func (r *FBRunner) StartQueued(ctx context.Context) error {
 		return err
 	}
 	for _, run := range queued {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || r.activeRuns() >= fbMaxActiveRuns {
 			return nil
 		}
 		runCtx, ok := r.register(ctx, run.ID)
@@ -253,10 +308,7 @@ func (r *FBRunner) execute(ctx, runCtx context.Context, run store.FBRunRow) erro
 	}
 
 	limits := r.limits
-	if run.Unlimited {
-		limits = limits.Unlimited()
-	}
-	provider := r.newProvider(run.Unlimited)
+	provider := r.newProvider()
 	report := func(p fbengine.Progress) {
 		r.setActiveOwners(run.ID, p.ActiveOwners)
 		at := r.now().Unix()
@@ -281,7 +333,15 @@ func (r *FBRunner) execute(ctx, runCtx context.Context, run store.FBRunRow) erro
 	if runErr != nil {
 		return r.fail(ctx, run.ID, provider.RequestsSent(), runErr)
 	}
-	return r.store(context.WithoutCancel(ctx), run, result, provider.RequestsSent())
+	if result.StopReason.IsBlock() && context.Cause(runCtx) == nil {
+		if err := r.haltAll(context.WithoutCancel(ctx), run.ID, result.StopReason); err != nil {
+			slog.Error("facebook runner: stop the other runs after a block", "run", run.ID, "error", err)
+		}
+	}
+	if err := r.store(context.WithoutCancel(ctx), run, result, provider.RequestsSent()); err != nil {
+		return r.fail(ctx, run.ID, provider.RequestsSent(), fmt.Errorf("store the run's result: %w", err))
+	}
+	return nil
 }
 
 func (r *FBRunner) store(ctx context.Context, run store.FBRunRow, result fbengine.Result, requests int) error {
@@ -317,7 +377,7 @@ func (r *FBRunner) fail(ctx context.Context, runID int64, requests int, cause er
 }
 
 func fbKnownReels(ctx context.Context, repo *store.Repository, hashtag string, now time.Time) ([]fbengine.Reel, error) {
-	states, err := repo.FBReelStates(ctx, hashtag, now.Unix())
+	states, err := repo.FBReelStates(ctx, hashtag, store.FBAllRuns)
 	if err != nil {
 		return nil, err
 	}

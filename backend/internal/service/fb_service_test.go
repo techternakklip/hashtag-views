@@ -23,7 +23,7 @@ const fbTag = "starwars"
 var (
 	fbAlice  = facebook.Owner{ID: "1001", Name: "Alice"}
 	fbBob    = facebook.Owner{ID: "1002", Name: "Bob"}
-	fbLimits = fbengine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10, StopSearchAfterEmptyPages: 5}
+	fbLimits = fbengine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 25}
 )
 
 type fbFound struct {
@@ -85,14 +85,14 @@ type fbWorld struct {
 	p      *facebook.FixtureProvider
 	runner *service.FBRunner
 
-	unlimitedProviders []bool
+	providers int
 }
 
 func newFBWorld(t *testing.T) *fbWorld {
 	w := &fbWorld{t: t, repo: openMigrated(t)}
 	w.p = facebook.NewFixtureProvider(os.DirFS("../facebook/testdata"))
-	w.runner = service.NewFBRunner(w.repo, func(unlimited bool) service.FBRunProvider {
-		w.unlimitedProviders = append(w.unlimitedProviders, unlimited)
+	w.runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
+		w.providers++
 		return w.p
 	}, fbLimits)
 	return w
@@ -108,7 +108,7 @@ func (w *fbWorld) facebook(search []byte, tabs map[facebook.Owner][]byte) {
 
 func (w *fbWorld) start(hashtag string) int64 {
 	w.t.Helper()
-	id, err := service.StartFBRun(context.Background(), w.repo, hashtag, false, time.Now())
+	id, err := service.StartFBRun(context.Background(), w.repo, hashtag, time.Now())
 	if err != nil {
 		w.t.Fatalf("start run: %v", err)
 	}
@@ -182,7 +182,7 @@ func TestFBTheSameHashtagCannotBeQueuedTwice(t *testing.T) {
 	w := newFBWorld(t)
 	w.start("starwars")
 
-	_, err := service.StartFBRun(context.Background(), w.repo, "#STARWARS", false, time.Now())
+	_, err := service.StartFBRun(context.Background(), w.repo, "#STARWARS", time.Now())
 
 	if service.IGErrorKindOf(err) != service.IGConflict {
 		t.Errorf("error = %v, want a conflict", err)
@@ -190,7 +190,7 @@ func TestFBTheSameHashtagCannotBeQueuedTwice(t *testing.T) {
 }
 
 func TestFBAHashtagThatIsNotOneIsRefused(t *testing.T) {
-	_, err := service.StartFBRun(context.Background(), newFBWorld(t).repo, "star wars", false, time.Now())
+	_, err := service.StartFBRun(context.Background(), newFBWorld(t).repo, "star wars", time.Now())
 
 	if service.IGErrorKindOf(err) != service.IGBadRequest {
 		t.Errorf("error = %v, want bad request", err)
@@ -223,30 +223,12 @@ func TestFBNothingQueuedMeansNothingRuns(t *testing.T) {
 	}
 }
 
-func TestFBAnUnlimitedRunIsKeptAsSuchAndGetsAnUncappedProvider(t *testing.T) {
-	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"})})
-	id, err := service.StartFBRun(context.Background(), w.repo, fbTag, true, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	w.runNext()
-
-	if d := w.detail(id); !d.Run.Unlimited || d.Run.Status != igdomain.RunSucceeded {
-		t.Errorf("run = %+v, want an unlimited run that succeeded", d.Run)
-	}
-	if !slices.Equal(w.unlimitedProviders, []bool{true}) {
-		t.Errorf("providers asked = %v, want one uncapped", w.unlimitedProviders)
-	}
-}
-
 func TestFBASucceededRunShowsTheRoundedTotalWithEachLabel(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}, fbFound{"v2", fbAlice}, fbFound{"v3", fbBob}),
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}, fbFound{"102", fbAlice}, fbFound{"103", fbBob}),
 		map[facebook.Owner][]byte{
-			fbAlice: fbTabBody(t, fbOnTab{"v1", "229K"}, fbOnTab{"v2", ""}),
-			fbBob:   fbTabBody(t, fbOnTab{"v3", "1.7M"}),
+			fbAlice: fbTabBody(t, fbOnTab{"101", "229K"}, fbOnTab{"102", ""}),
+			fbBob:   fbTabBody(t, fbOnTab{"103", "1.7M"}),
 		})
 	id := w.start(fbTag)
 
@@ -258,7 +240,7 @@ func TestFBASucceededRunShowsTheRoundedTotalWithEachLabel(t *testing.T) {
 		t.Fatalf("detail = %+v, total %+v", d, d.Total)
 	}
 	reels := fbReelsByID(d.Total)
-	if reels["v1"].Label != "229K" || reels["v3"].Label != "1.7M" || reels["v2"].Views != nil || reels["v1"].Permalink == "" {
+	if reels["101"].Label != "229K" || reels["103"].Label != "1.7M" || reels["102"].Views != nil || reels["101"].Permalink == "" {
 		t.Errorf("reels = %+v", reels)
 	}
 	if d.Run.RequestsSent != 3 || d.Run.OwnersDone != 2 || d.Run.SearchPages != 1 {
@@ -268,12 +250,12 @@ func TestFBASucceededRunShowsTheRoundedTotalWithEachLabel(t *testing.T) {
 
 func TestFBTwoRunsWhoseSearchesOverlapGiveTheUnionWithTheLatestViews(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}, fbFound{"v2", fbBob}),
-		map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"}), fbBob: fbTabBody(t, fbOnTab{"v2", "2K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}, fbFound{"102", fbBob}),
+		map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "1K"}), fbBob: fbTabBody(t, fbOnTab{"102", "2K"})})
 	w.start(fbTag)
 	w.runNext()
-	w.facebook(fbSearchBody(t, "", fbFound{"v2", fbBob}, fbFound{"v3", fbBob}),
-		map[facebook.Owner][]byte{fbBob: fbTabBody(t, fbOnTab{"v2", "5K"}, fbOnTab{"v3", "3K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"102", fbBob}, fbFound{"103", fbBob}),
+		map[facebook.Owner][]byte{fbBob: fbTabBody(t, fbOnTab{"102", "5K"}, fbOnTab{"103", "3K"})})
 	second := w.start(fbTag)
 	w.runNext()
 
@@ -282,17 +264,17 @@ func TestFBTwoRunsWhoseSearchesOverlapGiveTheUnionWithTheLatestViews(t *testing.
 		t.Fatalf("total = %+v, want v1 1K + v2 5K + v3 3K", total)
 	}
 	reels := fbReelsByID(total)
-	if !reels["v3"].New || reels["v2"].New || reels["v1"].SeenThisRun {
+	if !reels["103"].New || reels["102"].New || reels["101"].SeenThisRun {
 		t.Errorf("reels = %+v", reels)
 	}
 }
 
 func TestFBAKnownReelSeenOnACrawledPageIsRefreshed(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "1K"})})
 	w.start(fbTag)
 	w.runNext()
-	w.facebook(fbSearchBody(t, "", fbFound{"v2", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "4K"}, fbOnTab{"v2", "2K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"102", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "4K"}, fbOnTab{"102", "2K"})})
 	second := w.start(fbTag)
 	w.runNext()
 
@@ -304,7 +286,7 @@ func TestFBAKnownReelSeenOnACrawledPageIsRefreshed(t *testing.T) {
 	for _, s := range snapshots {
 		sources[s.VideoID] = s.Source
 	}
-	if sources["v1"] != "refresh" || sources["v2"] != "search" {
+	if sources["101"] != "refresh" || sources["102"] != "search" {
 		t.Errorf("sources = %v", sources)
 	}
 	if d := w.detail(second); d.Total.TotalViews != 6_000 || d.Gathered.Refreshed != 1 || d.Gathered.New != 1 {
@@ -314,14 +296,14 @@ func TestFBAKnownReelSeenOnACrawledPageIsRefreshed(t *testing.T) {
 
 func TestFBAReelCountedThenNotFoundKeepsItsViewsInTheTotal(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "7K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "7K"})})
 	w.start(fbTag)
 	w.runNext()
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t)})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t)})
 	second := w.start(fbTag)
 	w.runNext()
 
-	reel := fbReelsByID(w.detail(second).Total)["v1"]
+	reel := fbReelsByID(w.detail(second).Total)["101"]
 	if reel.Status != igdomain.ReelNotFound || reel.Views == nil || *reel.Views != 7_000 || reel.Label != "7K" {
 		t.Errorf("reel = %+v, want not_found now but 7K kept", reel)
 	}
@@ -332,7 +314,7 @@ func TestFBAReelCountedThenNotFoundKeepsItsViewsInTheTotal(t *testing.T) {
 
 func TestFBAStoppedRunKeepsWhatItGatheredAndNeverShowsATotal(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}, fbFound{"v2", fbBob}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "3K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}, fbFound{"102", fbBob}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "3K"})})
 	w.p.Fail(facebook.EndpointReelsSection, facebook.ReelsKey(fbBob.ID, ""), &facebook.BlockedError{Endpoint: facebook.EndpointReelsSection, Reason: igdomain.StopCheckpoint})
 	id := w.start(fbTag)
 
@@ -349,7 +331,7 @@ func TestFBAStoppedRunKeepsWhatItGatheredAndNeverShowsATotal(t *testing.T) {
 
 func TestFBAnErrorOfOursFailsTheRunAndStoresNothing(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), nil)
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}), nil)
 	w.p.Fail(facebook.EndpointReelsSection, facebook.ReelsKey(fbAlice.ID, ""), errors.New("bug"))
 	id := w.start(fbTag)
 
@@ -390,18 +372,18 @@ func TestFBStoppingAQueuedRunEndsItAtOnceWithoutARequest(t *testing.T) {
 	if running || d.Run.Status != igdomain.RunStopped || d.Run.StopReason != igdomain.StopCancelled || d.Run.FinishedAt == 0 {
 		t.Errorf("running %v, run = %+v; want stopped as cancelled", running, d.Run)
 	}
-	if ran, err := w.runner.RunNext(context.Background()); ran || err != nil || w.unlimitedProviders != nil {
-		t.Errorf("run next: ran %v, err %v, providers %v; want nothing run", ran, err, w.unlimitedProviders)
+	if ran, err := w.runner.RunNext(context.Background()); ran || err != nil || w.providers != 0 {
+		t.Errorf("run next: ran %v, err %v, providers %d; want nothing run", ran, err, w.providers)
 	}
 }
 
 func TestFBStoppingARunningRunKeepsWhatWasRead(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}, fbFound{"v2", fbBob}),
-		map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "3K"}), fbBob: fbTabBody(t, fbOnTab{"v2", "9K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}, fbFound{"102", fbBob}),
+		map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "3K"}), fbBob: fbTabBody(t, fbOnTab{"102", "9K"})})
 	id := w.start(fbTag)
 	var runner *service.FBRunner
-	runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider {
+	runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
 		return hooked{FixtureProvider: w.p, onReels: func(ownerID, _ string) {
 			if ownerID == fbBob.ID && w.stop(id) {
 				runner.Stop(id)
@@ -448,11 +430,11 @@ func TestFBStoppingAnUnknownRunIsNotFound(t *testing.T) {
 
 func TestFBFinishingSearchGoesOnToTheOwnersWithTheReelsFoundSoFar(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "s1", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "2K"})})
-	w.p.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, "s1"), fbSearchBody(t, "", fbFound{"v2", fbBob}))
+	w.facebook(fbSearchBody(t, "s1", fbFound{"101", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "2K"})})
+	w.p.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, "s1"), fbSearchBody(t, "", fbFound{"102", fbBob}))
 	id := w.start(fbTag)
 	var runner *service.FBRunner
-	runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider {
+	runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
 		return hooked{FixtureProvider: w.p, onSearch: func(cursor string) {
 			if cursor == "s1" {
 				if err := runner.FinishSearch(context.Background(), id); err != nil {
@@ -491,26 +473,15 @@ func TestFBFinishingSearchOfAnUnknownRunIsNotFound(t *testing.T) {
 	}
 }
 
-func waitFor(t *testing.T, done func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for !done() {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
 func TestFBARunningRunShowsTheOwnerBeingCrawledItsRequestsAndRecentOwners(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}, fbFound{"v2", fbBob}),
-		map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"}), fbBob: fbTabBody(t, fbOnTab{"v2", "1K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}, fbFound{"102", fbBob}),
+		map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "1K"}), fbBob: fbTabBody(t, fbOnTab{"102", "1K"})})
 	id := w.start(fbTag)
 	var seen service.FBRun
 	var events []service.FBRunEvent
 	var runner *service.FBRunner
-	runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider {
+	runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
 		return hooked{FixtureProvider: w.p, onReels: func(ownerID, _ string) {
 			if ownerID == fbBob.ID {
 				seen = w.detail(id).Run
@@ -559,7 +530,7 @@ func TestFBAHashtagShowsTheRunThatIsQueuedForIt(t *testing.T) {
 func seedFBRun(t *testing.T, db *store.Repository, status igdomain.RunStatus, finishedAt int64, reels ...seenReel) int64 {
 	t.Helper()
 	ctx := context.Background()
-	id, _, err := db.FBCreateRun(ctx, fbTag, false, finishedAt-60)
+	id, _, err := db.FBCreateRun(ctx, fbTag, finishedAt-60)
 	if err != nil {
 		t.Fatal(err)
 	}

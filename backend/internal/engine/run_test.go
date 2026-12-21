@@ -18,7 +18,7 @@ import (
 
 const tag = "cars"
 
-var defaultLimits = engine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10}
+var defaultLimits = engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 25}
 
 var (
 	adelheid = instagram.Owner{ID: "1945400178", Username: "adelheid_dagoat"}
@@ -271,23 +271,6 @@ func TestNoNextPageStopsTheCrawlAndTheRestIsNotFound(t *testing.T) {
 	assertReels(t, result, map[string]want{"DgK06V9N6zd": counted(4029), "DgIpPN_yPna": leftOut(igdomain.ReelNotFound)})
 }
 
-func TestMaxProfilePagesStopsTheCrawlAndTheRestIsLimitReachedWhileTheRunGoesOn(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "",
-		reel("DgK06V9N6zd", 4038272723614936285, prince),
-		reel("DgIpPN_yPna", 4037658431665535450, prince),
-	)
-	w.princePages()
-
-	result := w.run(engine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 1})
-
-	w.assertCalls(searchCall(""), reelsTabCall(prince, ""))
-	assertReels(t, result, map[string]want{"DgK06V9N6zd": counted(4029), "DgIpPN_yPna": leftOut(igdomain.ReelLimitReached)})
-	if result.Stopped() {
-		t.Errorf("one owner's page cap is not a reason to stop the run, got %q", result.StopReason)
-	}
-}
-
 func TestACollabReelIsCrawledFromItsOwnerAndCountedOnce(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "next",
@@ -321,20 +304,6 @@ func TestANullPlayCountStaysNullAndIsLeftOutOfTheTotal(t *testing.T) {
 	summary := engine.Summarize(result.Reels)
 	if summary.TotalViews != 4029 || summary.Counted != 1 || summary.LeftOut[igdomain.ReelViewsHidden] != 1 {
 		t.Errorf("summary = %+v, want 4029 from 1 Reel and 1 left out as views_hidden", summary)
-	}
-}
-
-func TestSearchStopsAtMaxSearchPages(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "next", reel("DgYIAlyBaZ5", 4042015890504787577, adelheid))
-	w.search("next", "", reel("DgJAYtBvFnN", 4037760238529305037, prince))
-	w.adelheidPages()
-
-	result := w.run(engine.Limits{MaxSearchPages: 1, MaxOwnersPerRun: 40, MaxProfilePages: 10})
-
-	w.assertCalls(searchCall(""), reelsTabCall(adelheid, ""), reelsTabCall(adelheid, endCursorOf(t, "profile_clips_pinned_page1.json")))
-	if result.Stopped() {
-		t.Errorf("search depth is a setting, not a stop; got %q", result.StopReason)
 	}
 }
 
@@ -386,36 +355,6 @@ func TestASearchResponseTheParserDoesNotKnowStopsTheRunInsteadOfGivingZero(t *te
 	if result.StopReason != igdomain.StopUnrecognizedResponse {
 		t.Errorf("stop reason = %q, want unrecognized_response", result.StopReason)
 	}
-}
-
-func TestTheOwnerCapEndsTheRunAsLimitReached(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "",
-		reel("DgYIAlyBaZ5", 4042015890504787577, adelheid),
-		reel("DgL9b2vtei6", 4038591685913340090, prince),
-	)
-	w.adelheidPages()
-
-	result := w.run(engine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 1, MaxProfilePages: 10})
-
-	w.assertCalls(searchCall(""), reelsTabCall(adelheid, ""), reelsTabCall(adelheid, endCursorOf(t, "profile_clips_pinned_page1.json")))
-	if result.StopReason != igdomain.StopLimitReached {
-		t.Errorf("stop reason = %q, want limit_reached", result.StopReason)
-	}
-	assertReels(t, result, map[string]want{"DgYIAlyBaZ5": counted(4576), "DgL9b2vtei6": leftOut(igdomain.ReelLimitReached)})
-}
-
-func TestARequestCapFromTheProviderEndsTheRunAsLimitReached(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "", reel("DgYIAlyBaZ5", 4042015890504787577, adelheid))
-	w.p.Fail(instagram.EndpointProfileReels, instagram.ProfileReelsKey(adelheid.ID, ""), instagram.ErrLimitReached)
-
-	result := w.run(defaultLimits)
-
-	if result.StopReason != igdomain.StopLimitReached {
-		t.Errorf("stop reason = %q, want limit_reached", result.StopReason)
-	}
-	assertReels(t, result, map[string]want{"DgYIAlyBaZ5": leftOut(igdomain.ReelLimitReached)})
 }
 
 func TestInstagramUnreachableStopsTheRun(t *testing.T) {

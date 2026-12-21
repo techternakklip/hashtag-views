@@ -58,7 +58,6 @@ type ReelsPage struct {
 }
 
 var (
-	ErrLimitReached  = errors.New("facebook: request limit reached")
 	ErrUnreachable   = errors.New("facebook: unreachable")
 	ErrServerError   = errors.New("facebook: server error (HTTP 5xx)")
 	ErrStopRequested = errors.New("facebook: run stopped by a person")

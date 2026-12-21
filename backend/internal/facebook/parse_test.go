@@ -63,12 +63,13 @@ func TestASearchResultThatIsNotAVideoIsSkipped(t *testing.T) {
 
 func TestASearchResponseTheParserDoesNotKnowIsUnrecognized(t *testing.T) {
 	for name, body := range map[string]string{
-		"empty":           ``,
-		"other data":      `{"data":{"something":{}}}`,
-		"no page info":    `{"data":{"serpResponse":{"results":{"edges":[]}}}}`,
-		"video, no owner": `{"data":{"serpResponse":{"results":{"edges":[{"rendering_strategy":{"view_model":{"story":{"creation_time":1,"actors":[],"attachments":[{"media":{"__typename":"Video","id":"9"}}]}}}}],"page_info":{"has_next_page":false}}}}}`,
-		"no story at all": `{"data":{"serpResponse":{"results":{"edges":[{"rendering_strategy":{"click_model":{}}}],"page_info":{"has_next_page":false}}}}}`,
-		"errors, no data": `{"errors":[{"message":"x","code":2}],"data":null}`,
+		"empty":              ``,
+		"other data":         `{"data":{"something":{}}}`,
+		"no page info":       `{"data":{"serpResponse":{"results":{"edges":[]}}}}`,
+		"video, no owner":    `{"data":{"serpResponse":{"results":{"edges":[{"rendering_strategy":{"view_model":{"story":{"creation_time":1,"actors":[],"attachments":[{"media":{"__typename":"Video","id":"9"}}]}}}}],"page_info":{"has_next_page":false}}}}}`,
+		"owner not a number": `{"data":{"serpResponse":{"results":{"edges":[{"rendering_strategy":{"view_model":{"story":{"creation_time":1,"actors":[{"id":"1:x","name":"a"}],"attachments":[{"media":{"__typename":"Video","id":"9"}}]}}}}],"page_info":{"has_next_page":false}}}}}`,
+		"no story at all":    `{"data":{"serpResponse":{"results":{"edges":[{"rendering_strategy":{"click_model":{}}}],"page_info":{"has_next_page":false}}}}}`,
+		"errors, no data":    `{"errors":[{"message":"x","code":2}],"data":null}`,
 	} {
 		_, err := parseSearchPage([]byte(body))
 		if blocked, ok := errors.AsType[*BlockedError](err); !ok || blocked.Reason != igdomain.StopUnrecognizedResponse {

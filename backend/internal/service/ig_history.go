@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -63,10 +64,13 @@ func GetIGHashtagHistory(ctx context.Context, repo *store.Repository, tag string
 		if !ok {
 			continue
 		}
-		h.Found++
-		if firstRun[s.Code] == s.RunID {
+		if s.Source == string(igdomain.SourceSearch) {
+			h.Found++
+		}
+		switch {
+		case firstRun[s.Code] == s.RunID:
 			h.New++
-		} else {
+		case igViewsRead(s.Status):
 			h.Refreshed++
 		}
 		if s.Status == string(igdomain.ReelCounted) && s.PlayCount != nil {
@@ -86,19 +90,14 @@ func igAccumulateTotals(runs []IGHistoryRun, snapshots []store.IGSnapshotRow) {
 			succeeded = append(succeeded, &runs[i])
 		}
 	}
-	slices.SortFunc(succeeded, func(a, b *IGHistoryRun) int {
-		if a.Run.FinishedAt != b.Run.FinishedAt {
-			return int(a.Run.FinishedAt - b.Run.FinishedAt)
-		}
-		return int(a.Run.ID - b.Run.ID)
-	})
+	slices.SortFunc(succeeded, func(a, b *IGHistoryRun) int { return cmp.Compare(a.Run.ID, b.Run.ID) })
 
 	views := map[string]int64{}
 	var total int64
 	next := 0
 	var previous *int64
 	for _, h := range succeeded {
-		for ; next < len(snapshots) && snapshots[next].CreatedAt <= h.Run.FinishedAt; next++ {
+		for ; next < len(snapshots) && snapshots[next].RunID <= h.Run.ID; next++ {
 			s := snapshots[next]
 			if s.Status != string(igdomain.ReelCounted) || s.PlayCount == nil {
 				continue

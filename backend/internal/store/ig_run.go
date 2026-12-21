@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 type igQuerier interface {
@@ -29,7 +32,6 @@ type IGRunRow struct {
 	RequestsSent    int
 	CurrentOwner    string
 	Page            int
-	Unlimited       bool
 	StopRequestedAt int64
 	CreatedAt       int64
 	StartedAt       int64
@@ -62,7 +64,7 @@ type IGRunEnd struct {
 }
 
 const igRunColumns = `id, hashtag, status, stop_reason, error_message, step, owners_done, owners_total, owners_skipped,
-	reels_found, reels_read, search_pages, requests_sent, current_owner, page, unlimited, stop_requested_at,
+	reels_found, reels_read, search_pages, requests_sent, current_owner, page, stop_requested_at,
 	created_at, started_at, searched_at, progress_at, finished_at`
 
 func scanIGRun(row rowScanner) (IGRunRow, error) {
@@ -70,7 +72,7 @@ func scanIGRun(row rowScanner) (IGRunRow, error) {
 	var stopReason, errorMessage, step, currentOwner sql.NullString
 	var stopRequestedAt, startedAt, searchedAt, progressAt, finishedAt sql.NullInt64
 	err := row.Scan(&r.ID, &r.Hashtag, &r.Status, &stopReason, &errorMessage, &step, &r.OwnersDone, &r.OwnersTotal, &r.OwnersSkipped,
-		&r.ReelsFound, &r.ReelsRead, &r.SearchPages, &r.RequestsSent, &currentOwner, &r.Page, &r.Unlimited, &stopRequestedAt,
+		&r.ReelsFound, &r.ReelsRead, &r.SearchPages, &r.RequestsSent, &currentOwner, &r.Page, &stopRequestedAt,
 		&r.CreatedAt, &startedAt, &searchedAt, &progressAt, &finishedAt)
 	r.StopReason, r.ErrorMessage, r.Step, r.CurrentOwner = stopReason.String, errorMessage.String, step.String, currentOwner.String
 	r.StopRequestedAt, r.StartedAt, r.SearchedAt = stopRequestedAt.Int64, startedAt.Int64, searchedAt.Int64
@@ -78,7 +80,11 @@ func scanIGRun(row rowScanner) (IGRunRow, error) {
 	return r, err
 }
 
-func (r *Repository) IGCreateRun(ctx context.Context, hashtag string, unlimited bool, createdAt int64) (int64, bool, error) {
+const IGMaxOpenRuns = 20
+
+var ErrIGQueueFull = errors.New("the instagram queue is full")
+
+func (r *Repository) IGCreateRun(ctx context.Context, hashtag string, createdAt int64) (int64, bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, false, fmt.Errorf("begin ig run tx: %w", err)
@@ -90,8 +96,18 @@ func (r *Repository) IGCreateRun(ctx context.Context, hashtag string, unlimited 
 	} else if busy {
 		return 0, false, nil
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO ig_run (hashtag, status, unlimited, created_at) VALUES (?, 'queued', ?, ?)`,
-		hashtag, unlimited, createdAt)
+	var open int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM ig_run WHERE status IN ('queued', 'running')`).Scan(&open); err != nil {
+		return 0, false, fmt.Errorf("count open ig runs: %w", err)
+	}
+	if open >= IGMaxOpenRuns {
+		return 0, false, ErrIGQueueFull
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO ig_run (hashtag, status, created_at) VALUES (?, 'queued', ?)`,
+		hashtag, createdAt)
+	if isUniqueViolation(err) {
+		return 0, false, nil
+	}
 	if err != nil {
 		return 0, false, fmt.Errorf("insert ig run: %w", err)
 	}
@@ -255,4 +271,9 @@ func (r *Repository) IGLatestFinishedRun(ctx context.Context, hashtag string) (I
 		return IGRunRow{}, false, fmt.Errorf("latest finished ig run of %s: %w", hashtag, err)
 	}
 	return run, true, nil
+}
+
+func isUniqueViolation(err error) bool {
+	var sqliteErr *sqlite.Error
+	return errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE
 }

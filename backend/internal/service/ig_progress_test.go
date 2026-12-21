@@ -50,7 +50,7 @@ func TestARunningRunShowsTheOwnerAndPageBeingCrawledAndItsRequestsAsItGoes(t *te
 		[]byte(fixture(t, "profile_clips_pinned_page2.json")))
 	id := w.start(tag)
 	var seen []store.IGRunRow
-	runner := service.NewIGRunner(w.repo, func(bool) service.IGRunProvider {
+	runner := service.NewIGRunner(w.repo, func() service.IGRunProvider {
 		return peekOnReelsTab{FixtureProvider: p, peek: func(string, string) {
 			row, _, err := w.repo.IGGetRun(context.Background(), id)
 			if err != nil {
@@ -89,7 +89,7 @@ func TestARunningRunShowsItsSearchPagesReelsReadAndRecentOwnersThenForgetsThem(t
 	var row store.IGRunRow
 	var events []service.IGRunEvent
 	var runner *service.IGRunner
-	runner = service.NewIGRunner(w.repo, func(bool) service.IGRunProvider {
+	runner = service.NewIGRunner(w.repo, func() service.IGRunProvider {
 		return peekOnReelsTab{FixtureProvider: p, peek: func(_, cursor string) {
 			if cursor == "" {
 				return
@@ -131,7 +131,7 @@ func TestARunningRunListsTheOwnersBeingCrawledWithTheirPageThenForgetsThem(t *te
 	var runner *service.IGRunner
 	withWorkers := limits
 	withWorkers.OwnerWorkers = 3
-	runner = service.NewIGRunner(w.repo, func(bool) service.IGRunProvider {
+	runner = service.NewIGRunner(w.repo, func() service.IGRunProvider {
 		return peekOnReelsTab{FixtureProvider: p, peek: func(_, cursor string) {
 			if cursor != "" {
 				midRun = runner.ActiveOwners(id)

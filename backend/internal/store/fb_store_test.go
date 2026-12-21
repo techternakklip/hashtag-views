@@ -10,7 +10,7 @@ import (
 
 func newFBRun(t *testing.T, repo *Repository, hashtag string, at int64) int64 {
 	t.Helper()
-	id, created, err := repo.FBCreateRun(context.Background(), hashtag, false, at)
+	id, created, err := repo.FBCreateRun(context.Background(), hashtag, at)
 	if err != nil || !created {
 		t.Fatalf("FBCreateRun = %d %v %v", id, created, err)
 	}
@@ -39,9 +39,9 @@ func insertFBSnapshots(t *testing.T, repo *Repository, s ...FBSnapshotRow) {
 	}
 }
 
-func fbStatesByVideo(t *testing.T, repo *Repository, at int64) map[string]FBReelState {
+func fbStatesByVideo(t *testing.T, repo *Repository, upToRun int64) map[string]FBReelState {
 	t.Helper()
-	states, err := repo.FBReelStates(context.Background(), "starwars", at)
+	states, err := repo.FBReelStates(context.Background(), "starwars", upToRun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestFBAReelKeepsItsLastCountedViewsAndLabelWhenALaterCheckFails(t *testing.
 	run2 := newFBRun(t, repo, "starwars", 200)
 	insertFBSnapshots(t, repo, fbSnapshot(run2, "v1", nil, "", "not_found", 200))
 
-	st := fbStatesByVideo(t, repo, 300)["v1"]
+	st := fbStatesByVideo(t, repo, FBAllRuns)["v1"]
 
 	if st.Latest.Status != "not_found" || st.CountedViews == nil || *st.CountedViews != 229_000 || st.CountedLabel != "229K" ||
 		st.CountedAt != 100 || st.FirstRunID != run1 || st.FirstSeenAt != 100 {
@@ -68,7 +68,7 @@ func TestFBAReelKeepsItsLastCountedViewsAndLabelWhenALaterCheckFails(t *testing.
 	}
 }
 
-func TestFBTheStateAtATimeIgnoresLaterSnapshots(t *testing.T) {
+func TestFBTheStateUpToARunIgnoresLaterRuns(t *testing.T) {
 	repo, _ := openIGRepo(t)
 	run1 := newFBRun(t, repo, "starwars", 100)
 	insertFBSnapshots(t, repo, fbSnapshot(run1, "v1", igViews(1_000), "1K", "counted", 100))
@@ -78,10 +78,10 @@ func TestFBTheStateAtATimeIgnoresLaterSnapshots(t *testing.T) {
 		fbSnapshot(run2, "v1", igViews(2_000), "2K", "counted", 200),
 		fbSnapshot(run2, "v2", igViews(5_000), "5K", "counted", 200))
 
-	states := fbStatesByVideo(t, repo, 150)
+	states := fbStatesByVideo(t, repo, run1)
 
 	if len(states) != 1 || *states["v1"].CountedViews != 1_000 {
-		t.Errorf("states at 150 = %+v", states)
+		t.Errorf("states up to run %d = %+v", run1, states)
 	}
 }
 
@@ -90,7 +90,7 @@ func TestFBANeverCountedReelHasNoCountedViewsButKeepsItsLabel(t *testing.T) {
 	run := newFBRun(t, repo, "starwars", 100)
 	insertFBSnapshots(t, repo, fbSnapshot(run, "v1", nil, "lots", "views_hidden", 100))
 
-	st := fbStatesByVideo(t, repo, 200)["v1"]
+	st := fbStatesByVideo(t, repo, FBAllRuns)["v1"]
 
 	if st.CountedViews != nil || st.CountedLabel != "" || st.Latest.PlayCountLabel != "lots" || st.Latest.PlayCount != nil {
 		t.Errorf("state = %+v", st)
@@ -109,7 +109,7 @@ func TestFBTwoRunsWhoseSearchesOverlapGiveTheUnionWithTheLatestViews(t *testing.
 		fbSnapshot(run2, "v2", igViews(3_000), "3K", "counted", 200),
 		fbSnapshot(run2, "v3", igViews(4_000), "4K", "counted", 200))
 
-	states := fbStatesByVideo(t, repo, 300)
+	states := fbStatesByVideo(t, repo, FBAllRuns)
 
 	var total int64
 	for _, st := range states {
@@ -128,7 +128,7 @@ func TestFBOnlyAQueuedOrRunningRunIsActiveAndBlocksASecondOne(t *testing.T) {
 	if got, ok, err := repo.FBActiveRunFor(ctx, "starwars"); err != nil || !ok || got != id {
 		t.Fatalf("active = %d %v %v, want %d", got, ok, err, id)
 	}
-	if _, created, err := repo.FBCreateRun(ctx, "starwars", false, 150); err != nil || created {
+	if _, created, err := repo.FBCreateRun(ctx, "starwars", 150); err != nil || created {
 		t.Fatalf("second FBCreateRun created = %v, err = %v; want refused", created, err)
 	}
 	if started, err := repo.FBStartRun(ctx, id, 160); err != nil || !started {

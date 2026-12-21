@@ -219,12 +219,6 @@
     "concurrency": 3
   },
   "limits": {
-    "unlimited": true,
-    "max_search_pages": 5,
-    "max_owners_per_run": 40,
-    "max_profile_pages": 10,
-    "max_requests_per_run": 200,
-    "max_requests_per_day": 1000,
     "stop_search_after_empty_pages": 10,
     "stop_profile_after_empty_pages": 25
   }

@@ -3,6 +3,7 @@ package instagram
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"meta-hashtag-views/internal/igdomain"
@@ -77,7 +77,10 @@ func NewPageTokens(fbDtsg, lsd, av string) (PageTokens, error) {
 
 func unescapeToken(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if decoded, err := url.QueryUnescape(raw); err == nil {
+	if !strings.Contains(raw, "%") {
+		return raw
+	}
+	if decoded, err := url.PathUnescape(raw); err == nil {
 		return decoded
 	}
 	return raw
@@ -105,11 +108,7 @@ func jazoest(fbDtsg string) string {
 }
 
 func cookieValue(raw, name string) string {
-	cookies, err := http.ParseCookie(raw)
-	if err != nil {
-		return ""
-	}
-	return cookieIn(cookies, name)
+	return cookieIn(parseCookieHeader(raw), name)
 }
 
 func cookieIn(cookies []*http.Cookie, name string) string {
@@ -174,8 +173,6 @@ type WebConfig struct {
 	GraphQLPath    string
 	PostDetailPath string
 	PagePath       string
-	LoginPagePath  string
-	LoginPath      string
 	UserAgent      string
 	AppID          string
 	Headers        map[string]string
@@ -188,23 +185,19 @@ type WebConfig struct {
 	RetryAfter  time.Duration
 	Timeout     time.Duration
 	Concurrency int
-
-	MaxRequestsPerRun int
-	MaxRequestsPerDay int
 }
 
 type Outcome string
 
 const (
-	OutcomeOK             Outcome = "ok"
-	OutcomeSessionExpired Outcome = "session_expired"
-	OutcomeNotFound       Outcome = "not_found"
-	OutcomePrivate        Outcome = "private"
-	OutcomeBlocked        Outcome = "blocked"
-	OutcomeServerError    Outcome = "server_error"
-	OutcomeNetworkError   Outcome = "network_error"
-	OutcomeCancelled      Outcome = "cancelled"
-	OutcomeOurError       Outcome = "error"
+	OutcomeOK           Outcome = "ok"
+	OutcomeNotFound     Outcome = "not_found"
+	OutcomePrivate      Outcome = "private"
+	OutcomeBlocked      Outcome = "blocked"
+	OutcomeServerError  Outcome = "server_error"
+	OutcomeNetworkError Outcome = "network_error"
+	OutcomeCancelled    Outcome = "cancelled"
+	OutcomeOurError     Outcome = "error"
 )
 
 type RequestRecord struct {
@@ -218,7 +211,6 @@ type RequestRecord struct {
 }
 
 type RequestLog interface {
-	CountSince(ctx context.Context, since time.Time) (int, error)
 	Record(ctx context.Context, r RequestRecord) error
 }
 
@@ -227,21 +219,21 @@ const maxResponseBytes = 16 << 20
 type WebClient struct {
 	cfg     WebConfig
 	session []*http.Cookie
-	creds   Credentials
 	log     RequestLog
 	http    *http.Client
 
-	onSignedIn       func(SessionCookie)
 	onSessionChanged func(SessionCookie)
 
 	now   func() time.Time
 	sleep func(context.Context, time.Duration) error
 
-	signInMu   sync.Mutex
-	sessionGen atomic.Int64
+	mu sync.Mutex
 
-	mu       sync.Mutex
-	inFlight int
+	saveMu sync.Mutex
+
+	blockMu   sync.Mutex
+	blockGen  int64
+	blockedBy BlockedError
 
 	hookMu       sync.Mutex
 	unrecognized func(endpoint Endpoint, status int, body []byte)
@@ -257,7 +249,7 @@ func (c *WebClient) KeepUnrecognized(fn func(endpoint Endpoint, status int, body
 }
 
 func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClient {
-	session, _ := http.ParseCookie(cookie.raw())
+	session := parseCookieHeader(cookie.raw())
 	return &WebClient{
 		cfg:     cfg,
 		session: session,
@@ -284,34 +276,10 @@ func (p *WebProvider) freeSlot() {
 	<-p.slots
 }
 
-func (c *WebClient) finished() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.inFlight--
-}
-
 func (c *WebClient) cookie(name string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return cookieIn(c.session, name)
-}
-
-func (c *WebClient) mergeSession(set []*http.Cookie) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.session = mergeCookies(c.session, set, c.now())
-}
-
-func (c *WebClient) dropSession(names ...string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.session = withoutCookies(c.session, names...)
-}
-
-func (c *WebClient) currentSession() (SessionCookie, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return NewSessionCookie(cookieHeader(c.session))
 }
 
 func (c *WebClient) sessionHeaders() (cookie, csrf string) {
@@ -329,9 +297,27 @@ func (c *WebClient) hand(fn func(endpoint Endpoint, status int, body []byte), en
 	fn(endpoint, status, body)
 }
 
-func (c *WebClient) SignInWith(creds Credentials, onSignedIn func(SessionCookie)) {
-	c.creds = creds
-	c.onSignedIn = onSignedIn
+func (c *WebClient) tripBlock(blocked *BlockedError) {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	c.blockGen++
+	c.blockedBy = *blocked
+}
+
+func (c *WebClient) blockGeneration() int64 {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	return c.blockGen
+}
+
+func (c *WebClient) blockedSince(gen int64) error {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	if c.blockGen == gen {
+		return nil
+	}
+	blocked := c.blockedBy
+	return fmt.Errorf("an earlier request on the account was blocked: %w", &blocked)
 }
 
 func (c *WebClient) KeepSessionWith(onSessionChanged func(SessionCookie)) {
@@ -342,20 +328,27 @@ func (c *WebClient) keepNewerCookies(set []*http.Cookie) {
 	if len(set) == 0 {
 		return
 	}
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	session, changed := c.mergeNewerCookies(set)
+	if changed && c.onSessionChanged != nil {
+		c.onSessionChanged(session)
+	}
+}
+
+func (c *WebClient) mergeNewerCookies(set []*http.Cookie) (SessionCookie, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	merged := mergeCookies(c.session, set, c.now())
 	if sameCookies(merged, c.session) {
-		return
+		return SessionCookie{}, false
 	}
 	session, err := NewSessionCookie(cookieHeader(merged))
 	if err != nil {
-		return
+		return SessionCookie{}, false
 	}
 	c.session = merged
-	if c.onSessionChanged != nil {
-		c.onSessionChanged(session)
-	}
+	return session, true
 }
 
 func sameCookies(a, b []*http.Cookie) bool {
@@ -370,91 +363,49 @@ func sameCookies(a, b []*http.Cookie) bool {
 	return true
 }
 
-func (c *WebClient) hasSession() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return cookieIn(c.session, "sessionid") != "" && cookieIn(c.session, "ds_user_id") != ""
+func (c *WebClient) NewRun() *WebProvider {
+	return &WebProvider{
+		client: c, slots: make(chan struct{}, max(1, c.cfg.Concurrency)), blockGen: c.blockGeneration(),
+		searchSession: newSearchSessionID(),
+	}
 }
 
-func (c *WebClient) NewRun() *WebProvider { return c.newProvider(false) }
-
-func (c *WebClient) NewUnlimitedRun() *WebProvider { return c.newProvider(true) }
-
-func (c *WebClient) newProvider(unlimited bool) *WebProvider {
-	return &WebProvider{
-		client: c, unlimited: unlimited, sessionGen: c.sessionGen.Load(),
-		slots: make(chan struct{}, max(1, c.cfg.Concurrency)),
-	}
+func newSearchSessionID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 type WebProvider struct {
-	client     *WebClient
-	sent       int
-	unlimited  bool
-	signedIn   atomic.Bool
-	sessionGen int64
-
-	slots chan struct{}
+	client        *WebClient
+	slots         chan struct{}
+	blockGen      int64
+	searchSession string
+	sent          int
 
 	sessionMu sync.Mutex
 	tokens    PageTokens
-	tokensGen int
 }
 
 func (p *WebProvider) CheckSession(ctx context.Context) error {
-	_, _, err := p.currentTokens(ctx)
+	_, err := p.currentTokens(ctx)
 	return err
 }
 
-func (p *WebProvider) currentTokens(ctx context.Context) (PageTokens, int, error) {
+func (p *WebProvider) currentTokens(ctx context.Context) (PageTokens, error) {
 	p.sessionMu.Lock()
 	defer p.sessionMu.Unlock()
 	if p.tokens.value != nil {
-		return p.tokens, p.tokensGen, nil
-	}
-	if err := p.loadTokens(ctx); err != nil {
-		return PageTokens{}, 0, err
-	}
-	return p.tokens, p.tokensGen, nil
-}
-
-func (p *WebProvider) loadTokens(ctx context.Context) error {
-	if !p.client.hasSession() && p.canSignIn() {
-		if err := p.signIn(ctx); err != nil {
-			return err
-		}
+		return p.tokens, nil
 	}
 	tokens, err := p.readPageTokens(ctx)
-	if p.mustSignIn(err) {
-		if err := p.signIn(ctx); err != nil {
-			return err
-		}
-		tokens, err = p.readPageTokens(ctx)
-	}
 	if err != nil {
-		return err
+		return PageTokens{}, err
 	}
 	p.tokens = tokens
-	p.tokensGen++
-	return nil
-}
-
-func (p *WebProvider) renewTokens(ctx context.Context, usedGen int) (PageTokens, bool, error) {
-	p.sessionMu.Lock()
-	defer p.sessionMu.Unlock()
-	if p.tokensGen != usedGen && p.tokens.value != nil {
-		return p.tokens, true, nil
-	}
-	if !p.canSignIn() {
-		return PageTokens{}, false, nil
-	}
-	if err := p.signIn(ctx); err != nil {
-		return PageTokens{}, true, err
-	}
-	if err := p.loadTokens(ctx); err != nil {
-		return PageTokens{}, true, err
-	}
-	return p.tokens, true, nil
+	return p.tokens, nil
 }
 
 func (p *WebProvider) readPageTokens(ctx context.Context) (PageTokens, error) {
@@ -466,35 +417,16 @@ func (p *WebProvider) readPageTokens(ctx context.Context) (PageTokens, error) {
 	})
 }
 
-func (p *WebProvider) canSignIn() bool {
-	return p.client.creds.Set() && !p.signedIn.Load()
-}
-
 func loginRequired(err error) bool {
 	blocked, ok := errors.AsType[*BlockedError](err)
 	return ok && blocked.Reason == igdomain.StopLoginRequired
 }
 
-func (p *WebProvider) mustSignIn(err error) bool {
-	return loginRequired(err) && p.canSignIn()
-}
-
 func withSession[T any](ctx context.Context, p *WebProvider, call func(context.Context, PageTokens) (T, error)) (T, error) {
-	var zero T
-	tokens, gen, err := p.currentTokens(ctx)
+	tokens, err := p.currentTokens(ctx)
 	if err != nil {
+		var zero T
 		return zero, err
-	}
-	value, err := call(ctx, tokens)
-	if !loginRequired(err) {
-		return value, err
-	}
-	tokens, renewed, renewErr := p.renewTokens(ctx, gen)
-	switch {
-	case !renewed:
-		return value, err
-	case renewErr != nil:
-		return zero, renewErr
 	}
 	return call(ctx, tokens)
 }
@@ -508,7 +440,7 @@ func (p *WebProvider) RequestsSent() int {
 func (p *WebProvider) SearchHashtag(ctx context.Context, tag, cursor string) (SearchPage, error) {
 	return withSession(ctx, p, func(ctx context.Context, tokens PageTokens) (SearchPage, error) {
 		build := func(ctx context.Context) (*http.Request, error) {
-			return p.client.graphQLRequest(ctx, p.client.cfg.Search, tokens, map[string]string{"tag": tag}, cursor)
+			return p.client.graphQLRequest(ctx, p.client.cfg.Search, tokens, map[string]string{"tag": tag, "search_session_id": p.searchSession}, cursor)
 		}
 		return fetch(ctx, p, EndpointSearch, build, parseSearchPage)
 	})
@@ -519,7 +451,9 @@ func (p *WebProvider) ListProfileReels(ctx context.Context, userID, cursor strin
 		build := func(ctx context.Context) (*http.Request, error) {
 			return p.client.graphQLRequest(ctx, p.client.cfg.ProfileReels, tokens, map[string]string{"user_id": userID}, cursor)
 		}
-		return fetch(ctx, p, EndpointProfileReels, build, parseProfileReelsPage)
+		return fetch(ctx, p, EndpointProfileReels, build, func(body []byte) (ProfileReelsPage, error) {
+			return parseProfileReelsPage(body, userID)
+		})
 	})
 }
 
@@ -549,25 +483,11 @@ func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build 
 	return value, err
 }
 
-func (p *WebProvider) reserve(ctx context.Context) error {
+func (p *WebProvider) countSent() {
 	c := p.client
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !p.unlimited {
-		if p.sent >= c.cfg.MaxRequestsPerRun {
-			return ErrLimitReached
-		}
-		sentToday, err := c.log.CountSince(ctx, c.now().Add(-24*time.Hour))
-		if err != nil {
-			return fmt.Errorf("count today's requests: %w", err)
-		}
-		if sentToday+c.inFlight >= c.cfg.MaxRequestsPerDay {
-			return ErrLimitReached
-		}
-	}
 	p.sent++
-	c.inFlight++
-	return nil
 }
 
 func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build func(context.Context) (*http.Request, error), parse func([]byte) (T, error)) (T, bool, error) {
@@ -582,27 +502,24 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	if err := context.Cause(ctx); err != nil {
 		return zero, false, err
 	}
+	if err := c.blockedSince(p.blockGen); err != nil {
+		return zero, false, err
+	}
 
 	req, err := build(ctx)
 	if err != nil {
 		return zero, false, fmt.Errorf("build %s request: %w", endpoint, err)
 	}
-	if endpoint == EndpointPage || endpoint == EndpointLoginPage {
+	if endpoint == EndpointPage {
 		c.setPageHeaders(req)
 	} else {
 		c.setHeaders(req)
 	}
 
-	if err := p.reserve(ctx); err != nil {
-		return zero, false, err
-	}
-	defer c.finished()
+	p.countSent()
 
 	started := c.now()
 	status, location, setCookies, body, sendErr := c.send(req)
-	if endpoint == EndpointLoginPage || endpoint == EndpointLogin {
-		c.mergeSession(setCookies)
-	}
 	if sendErr == nil {
 		c.hand(c.every, endpoint, status, body)
 	}
@@ -628,17 +545,17 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	}
 
 	value, err := classify(endpoint, status, location, body, parse)
-	if err == nil && endpoint != EndpointLoginPage && endpoint != EndpointLogin {
+	if err == nil {
 		c.keepNewerCookies(setCookies)
+	}
+	if blocked, ok := errors.AsType[*BlockedError](err); ok && blocked.Reason.IsBlock() {
+		c.tripBlock(blocked)
 	}
 	record.Outcome, record.Detail = outcomeOf(err)
 	if blocked, ok := errors.AsType[*BlockedError](err); ok {
 		record.MetaError = blocked.MetaError
 		if blocked.Redirect != "" {
 			record.Detail += "; redirect " + blocked.Redirect
-		}
-		if p.mustSignIn(err) {
-			record.Outcome = OutcomeSessionExpired
 		}
 	}
 	if blocked, ok := errors.AsType[*BlockedError](err); ok && blocked.Reason == igdomain.StopUnrecognizedResponse {
@@ -663,7 +580,7 @@ func (c *WebClient) send(req *http.Request) (int, string, []*http.Cookie, []byte
 	if err != nil {
 		return resp.StatusCode, "", nil, nil, errors.New("reading the response failed")
 	}
-	return resp.StatusCode, resp.Header.Get("Location"), resp.Cookies(), body, nil
+	return resp.StatusCode, resp.Header.Get("Location"), parseSetCookies(resp.Header.Values("Set-Cookie")), body, nil
 }
 
 func (c *WebClient) record(ctx context.Context, r RequestRecord) error {
@@ -689,12 +606,13 @@ func classify[T any](endpoint Endpoint, status int, location string, body []byte
 		}
 	case status == http.StatusTooManyRequests:
 		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopRateLimited}
-	case endpoint == EndpointLogin && status >= 200 && status < 500 && json.Valid(body):
-		return parse(body)
-	case status >= 200 && status < 300:
-		if blocked := metaFailureIn(endpoint, body); blocked != nil {
-			return zero, blocked
-		}
+	case status == http.StatusUnauthorized:
+		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopLoginRequired}
+	}
+	if blocked := metaFailureIn(endpoint, body); blocked != nil {
+		return zero, blocked
+	}
+	if status >= 200 && status < 300 {
 		return parse(body)
 	}
 
@@ -846,12 +764,6 @@ type RequestPreview struct {
 func (c WebConfig) Previews(tag, userID, code string) ([]RequestPreview, error) {
 	const nextCursor = "NEXT_PAGE_CURSOR"
 	var previews []RequestPreview
-	if c.LoginPath != "" {
-		previews = append(previews,
-			RequestPreview{Name: "sign-in page, for csrftoken (only with no session or an expired one)", Method: http.MethodGet, Path: c.LoginPagePath},
-			RequestPreview{Name: "sign-in as IG_USERNAME (the form is not shown: it carries the password)", Method: http.MethodPost, Path: c.LoginPath},
-		)
-	}
 	previews = append(previews, RequestPreview{Name: "page, for fb_dtsg and lsd (once per run)", Method: http.MethodGet, Path: c.PagePath})
 	graphQL := func(name string, q GraphQLQuery, values map[string]string, cursor string) error {
 		q = q.forCursor(cursor)
@@ -862,10 +774,11 @@ func (c WebConfig) Previews(tag, userID, code string) ([]RequestPreview, error) 
 		previews = append(previews, RequestPreview{Name: name, Method: http.MethodPost, Path: c.GraphQLPath, DocID: q.DocID, Variables: string(variables), Form: c.graphQLForm(q, variables).Encode()})
 		return nil
 	}
-	if err := graphQL("search, first page", c.Search, map[string]string{"tag": tag}, ""); err != nil {
+	searchSession := newSearchSessionID()
+	if err := graphQL("search, first page", c.Search, map[string]string{"tag": tag, "search_session_id": searchSession}, ""); err != nil {
 		return nil, err
 	}
-	if err := graphQL("search, next page", c.Search, map[string]string{"tag": tag}, nextCursor); err != nil {
+	if err := graphQL("search, next page", c.Search, map[string]string{"tag": tag, "search_session_id": searchSession}, nextCursor); err != nil {
 		return nil, err
 	}
 	if err := graphQL("reels tab, first page", c.ProfileReels, map[string]string{"user_id": userID}, ""); err != nil {

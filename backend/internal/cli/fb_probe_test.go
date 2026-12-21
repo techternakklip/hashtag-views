@@ -35,7 +35,6 @@ func TestFBProbeCheckShowsTheRequestsWithoutSendingAnyOrTheCookie(t *testing.T) 
 	inFakeProject(t)
 	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "cli.db"))
 	t.Setenv("FB_SESSION_COOKIE", fbTestCookie)
-	t.Setenv("FB_UNLIMITED", "")
 	var stdout, stderr bytes.Buffer
 
 	if err := Run([]string{"fb-probe", "-check", "-tag", "#starwars"}, &stdout, &stderr); err != nil {

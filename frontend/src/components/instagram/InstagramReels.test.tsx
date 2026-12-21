@@ -116,3 +116,48 @@ describe('the Reels list', () => {
     expect(screen.queryByRole('navigation', { name: 'Halaman daftar Reels' })).toBeNull();
   });
 });
+
+describe('the Reels list, closed and its links', () => {
+  it('renders no Reel while closed, and renders them once opened', () => {
+    const { container } = render(<InstagramReels reels={reels(5)} detailed={false} platform="facebook" rounded />);
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+
+    const details = container.querySelector('details')!;
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+
+    details.open = false;
+    fireEvent(details, new Event('toggle'));
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('links only to its own platform over https', () => {
+    const base = reels(1)[0];
+    const list = [
+      { ...base, code: 'a', ownerUsername: 'good', permalink: 'https://www.facebook.com/reel/1/' },
+      { ...base, code: 'b', ownerUsername: 'script', permalink: 'javascript:alert(1)' },
+      { ...base, code: 'c', ownerUsername: 'plain', permalink: 'http://www.facebook.com/reel/3/' },
+      { ...base, code: 'd', ownerUsername: 'other', permalink: 'https://evil.example/reel/4/' },
+      { ...base, code: 'e', ownerUsername: 'insta', permalink: 'https://www.instagram.com/reel/e/' },
+    ];
+    render(<InstagramReels reels={list} detailed platform="facebook" rounded />);
+
+    expect(owners()).toEqual(['good']);
+    for (const name of ['script', 'plain', 'other', 'insta']) {
+      expect(screen.getByText(name).tagName).toBe('SPAN');
+    }
+  });
+
+  it('links an Instagram Reel on the Instagram tab', () => {
+    const base = reels(1)[0];
+    render(
+      <InstagramReels
+        reels={[{ ...base, ownerUsername: 'ig', permalink: 'https://www.instagram.com/reel/abc/' }]}
+        detailed
+        platform="instagram"
+      />,
+    );
+    expect(screen.getByRole('link').getAttribute('href')).toBe('https://www.instagram.com/reel/abc/');
+  });
+});

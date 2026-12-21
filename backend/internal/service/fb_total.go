@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -35,8 +36,8 @@ type FBTotalReel struct {
 	SeenThisRun bool
 }
 
-func FBHashtagTotalAt(ctx context.Context, repo *store.Repository, hashtag string, at, runID int64) (FBHashtagTotal, error) {
-	states, err := repo.FBReelStates(ctx, hashtag, at)
+func FBHashtagTotalAt(ctx context.Context, repo *store.Repository, hashtag string, at, upToRun, runID int64) (FBHashtagTotal, error) {
+	states, err := repo.FBReelStates(ctx, hashtag, upToRun)
 	if err != nil {
 		return FBHashtagTotal{}, igInternal("fb reel states", err)
 	}
@@ -112,7 +113,7 @@ func GetFBHashtag(ctx context.Context, repo *store.Repository, tag string, now t
 		overview.ActiveRun = &run
 	}
 
-	total, err := FBHashtagTotalAt(ctx, repo, hashtag, now.Unix(), lastRunID)
+	total, err := FBHashtagTotalAt(ctx, repo, hashtag, now.Unix(), store.FBAllRuns, lastRunID)
 	if err != nil {
 		return FBHashtagOverview{}, err
 	}
@@ -177,10 +178,13 @@ func GetFBHashtagHistory(ctx context.Context, repo *store.Repository, tag string
 		if !ok {
 			continue
 		}
-		h.Found++
-		if firstRun[s.VideoID] == s.RunID {
+		if s.Source == string(igdomain.SourceSearch) {
+			h.Found++
+		}
+		switch {
+		case firstRun[s.VideoID] == s.RunID:
 			h.New++
-		} else {
+		case igViewsRead(s.Status):
 			h.Refreshed++
 		}
 		if s.Status == string(igdomain.ReelCounted) && s.PlayCount != nil {
@@ -200,19 +204,14 @@ func fbAccumulateTotals(runs []FBHistoryRun, snapshots []store.FBSnapshotRow) {
 			succeeded = append(succeeded, &runs[i])
 		}
 	}
-	slices.SortFunc(succeeded, func(a, b *FBHistoryRun) int {
-		if a.Run.FinishedAt != b.Run.FinishedAt {
-			return int(a.Run.FinishedAt - b.Run.FinishedAt)
-		}
-		return int(a.Run.ID - b.Run.ID)
-	})
+	slices.SortFunc(succeeded, func(a, b *FBHistoryRun) int { return cmp.Compare(a.Run.ID, b.Run.ID) })
 
 	views := map[string]int64{}
 	var total int64
 	next := 0
 	var previous *int64
 	for _, h := range succeeded {
-		for ; next < len(snapshots) && snapshots[next].CreatedAt <= h.Run.FinishedAt; next++ {
+		for ; next < len(snapshots) && snapshots[next].RunID <= h.Run.ID; next++ {
 			s := snapshots[next]
 			if s.Status != string(igdomain.ReelCounted) || s.PlayCount == nil {
 				continue

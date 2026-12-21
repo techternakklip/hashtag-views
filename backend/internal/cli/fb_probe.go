@@ -9,9 +9,9 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -24,15 +24,16 @@ import (
 	"meta-hashtag-views/internal/store"
 )
 
-var fbOwnerIDPattern = regexp.MustCompile(`^[0-9]{1,25}$`)
-
 type fbPrintingLog struct {
 	facebook.RequestLog
 	out io.Writer
+	mu  sync.Mutex
 	n   int
 }
 
 func (l *fbPrintingLog) Record(ctx context.Context, r facebook.RequestRecord) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.n++
 	status := "-"
 	if r.Status != 0 {
@@ -77,7 +78,7 @@ func runFBProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 			return errors.New("usage: make fb-probe-check [tag=<hashtag>]")
 		}
 	case *owner != "":
-		if !fbOwnerIDPattern.MatchString(*owner) {
+		if !igdomain.ValidFBOwnerID(*owner) {
 			return errors.New("usage: make fb-probe-owner id=<numeric owner ID>")
 		}
 	case !igdomain.ValidHashtag(*tag):
@@ -134,10 +135,6 @@ func runFBProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	}
 	provider := client.NewRun()
 	limits := fb.Limits
-	if fb.Unlimited {
-		provider = client.NewUnlimitedRun()
-		limits = fb.Limits.Unlimited()
-	}
 
 	if *session {
 		fmt.Fprintf(out, "Session: %s for fb_dtsg and lsd, then one search for #%s with them. Two requests.\n", fb.Web.PagePath, hashtag)
@@ -166,15 +163,9 @@ func runFBProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 		return fbPrintReelsPage(out, page)
 	}
 
-	if fb.Unlimited {
-		fmt.Fprintf(out, "Probe #%s: unlimited (FB_UNLIMITED=true; search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n",
-			hashtag, limits.StopSearchAfterEmptyPages, limits.StopProfileAfterEmptyPages)
-	} else {
-		fmt.Fprintf(out, "Probe #%s: up to %d search pages, %d owners, %d Reels-tab pages per owner, %d requests.\n",
-			hashtag, limits.MaxSearchPages, limits.MaxOwnersPerRun, limits.MaxProfilePages, fb.Web.MaxRequestsPerRun)
-	}
-	fmt.Fprintln(out, "One request at a time, no pause between them. Ctrl+C stops it.")
-	fmt.Fprintln(out)
+	fmt.Fprintf(out, "Probe #%s: no page, owner or request cap (search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n",
+		hashtag, limits.StopSearchAfterEmptyPages, limits.StopProfileAfterEmptyPages)
+	fmt.Fprintf(out, "No pause between requests, concurrency %d (FB_CONCURRENCY). Ctrl+C stops it.\n\n", fb.Web.Concurrency)
 
 	result, runErr := fbengine.RunWith(ctx, provider, hashtag, limits, fbengine.Options{
 		Owner: func(e fbengine.OwnerEvent) {
@@ -227,13 +218,8 @@ func fbCheckSetup(ctx context.Context, repo *store.Repository, fb config.Faceboo
 		return err
 	}
 	fmt.Fprintf(out, "Requests in the last 24 hours: %d.\n", sent)
-	if fb.Unlimited {
-		fmt.Fprintf(out, "Budget: one request at a time, no pause, unlimited (FB_UNLIMITED=true; search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n\n",
-			fb.Limits.StopSearchAfterEmptyPages, fb.Limits.StopProfileAfterEmptyPages)
-	} else {
-		fmt.Fprintf(out, "Budget: one request at a time, no pause, %d per run, %d a day, %d search pages, %d owners, %d Reels-tab pages per owner.\n\n",
-			fb.Web.MaxRequestsPerRun, fb.Web.MaxRequestsPerDay, fb.Limits.MaxSearchPages, fb.Limits.MaxOwnersPerRun, fb.Limits.MaxProfilePages)
-	}
+	fmt.Fprintf(out, "Budget: no pause between requests, concurrency %d, no page, owner or request cap (search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n\n",
+		fb.Web.Concurrency, fb.Limits.StopSearchAfterEmptyPages, fb.Limits.StopProfileAfterEmptyPages)
 
 	previews, err := fb.Web.Previews(hashtag, "100044523785847")
 	if err != nil {
@@ -261,7 +247,7 @@ func fbViews(playCount *int64, label string) string {
 	}
 }
 
-func fbReelLink(videoID string) string { return "https://www.facebook.com/reel/" + videoID }
+func fbReelLink(videoID string) string { return igdomain.FBReelPermalink(videoID, "") }
 
 func fbPrintReelsPage(out io.Writer, page facebook.ReelsPage) error {
 	fmt.Fprintln(out)

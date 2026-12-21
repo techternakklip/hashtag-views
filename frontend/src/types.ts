@@ -21,7 +21,7 @@ export interface RateLimitStatus {
 
 export interface RateLimitsResponse {
   serverTime: string;
-  limits: Record<Platform, RateLimitStatus>;
+  limits: Partial<Record<Platform, RateLimitStatus>>;
 }
 
 export interface HealthResponse {
@@ -30,7 +30,7 @@ export interface HealthResponse {
   metricFocus: string;
   databaseEngine: string;
   serverTime?: string;
-  rateLimits?: Record<Platform, RateLimitStatus>;
+  rateLimits?: Partial<Record<Platform, RateLimitStatus>>;
 }
 
 export interface RunRecord {
@@ -100,15 +100,11 @@ export type IGRunStatus = 'queued' | 'running' | 'succeeded' | 'stopped' | 'fail
 export type IGStopReason =
   | 'login_required'
   | 'checkpoint'
-  | 'login_failed'
-  | 'two_factor_required'
   | 'rate_limited'
   | 'unrecognized_response'
-  | 'limit_reached'
   | 'unreachable'
   | 'server_error'
-  | 'cancelled'
-  | 'cooldown';
+  | 'cancelled';
 
 export interface IGRun {
   id: number;
@@ -127,7 +123,6 @@ export interface IGRun {
   queuePosition: number | null;
   currentOwner: string | null;
   page: number;
-  unlimited: boolean;
   stopRequested: boolean;
   createdAt: string;
   startedAt: string | null;

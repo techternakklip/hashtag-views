@@ -44,11 +44,7 @@ func (c SessionCookie) raw() string {
 }
 
 func cookieValue(raw, name string) string {
-	cookies, err := http.ParseCookie(raw)
-	if err != nil {
-		return ""
-	}
-	return cookieIn(cookies, name)
+	return cookieIn(parseCookieHeader(raw), name)
 }
 
 func cookieIn(cookies []*http.Cookie, name string) string {

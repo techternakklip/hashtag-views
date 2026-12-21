@@ -43,7 +43,6 @@ type RequestRecord struct {
 }
 
 type RequestLog interface {
-	CountSince(ctx context.Context, since time.Time) (int, error)
 	Record(ctx context.Context, r RequestRecord) error
 }
 
@@ -63,10 +62,15 @@ type WebClient struct {
 	sleep      func(context.Context, time.Duration) error
 	followHost func(host string) bool
 
-	mu       sync.Mutex
-	session  []*http.Cookie
-	baseURL  string
-	inFlight int
+	mu      sync.Mutex
+	session []*http.Cookie
+	baseURL string
+
+	saveMu sync.Mutex
+
+	blockMu   sync.Mutex
+	blockGen  int64
+	blockedBy BlockedError
 
 	hookMu       sync.Mutex
 	unrecognized func(endpoint Endpoint, status int, body []byte)
@@ -74,7 +78,7 @@ type WebClient struct {
 }
 
 func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClient {
-	session, _ := http.ParseCookie(cookie.raw())
+	session := parseCookieHeader(cookie.raw())
 	return &WebClient{
 		cfg:     cfg,
 		log:     log,
@@ -122,21 +126,50 @@ func (c *WebClient) keepNewerCookies(set []*http.Cookie) {
 	if len(set) == 0 {
 		return
 	}
+	c.saveMu.Lock()
+	defer c.saveMu.Unlock()
+	session, changed := c.mergeNewerCookies(set)
+	if changed && c.onSessionChanged != nil {
+		c.onSessionChanged(session)
+	}
+}
+
+func (c *WebClient) mergeNewerCookies(set []*http.Cookie) (SessionCookie, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	merged := mergeCookies(c.session, set, c.now())
 	if sameCookies(merged, c.session) {
-		return
+		return SessionCookie{}, false
 	}
 	session, err := NewSessionCookie(cookieHeader(merged))
 	if err != nil {
-
-		return
+		return SessionCookie{}, false
 	}
 	c.session = merged
-	if c.onSessionChanged != nil {
-		c.onSessionChanged(session)
+	return session, true
+}
+
+func (c *WebClient) tripBlock(blocked *BlockedError) {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	c.blockGen++
+	c.blockedBy = *blocked
+}
+
+func (c *WebClient) blockGeneration() int64 {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	return c.blockGen
+}
+
+func (c *WebClient) blockedSince(gen int64) error {
+	c.blockMu.Lock()
+	defer c.blockMu.Unlock()
+	if c.blockGen == gen {
+		return nil
 	}
+	blocked := c.blockedBy
+	return fmt.Errorf("an earlier request on the account was blocked: %w", &blocked)
 }
 
 func (c *WebClient) hand(fn func(endpoint Endpoint, status int, body []byte), endpoint Endpoint, status int, body []byte) {
@@ -148,23 +181,19 @@ func (c *WebClient) hand(fn func(endpoint Endpoint, status int, body []byte), en
 	fn(endpoint, status, body)
 }
 
-func (c *WebClient) NewRun() *WebProvider { return c.newProvider(false) }
-
-func (c *WebClient) NewUnlimitedRun() *WebProvider { return c.newProvider(true) }
-
-func (c *WebClient) newProvider(unlimited bool) *WebProvider {
+func (c *WebClient) NewRun() *WebProvider {
 	return &WebProvider{
-		client: c, unlimited: unlimited, bsid: newUUID(), tsid: newTSID(),
+		client: c, bsid: newUUID(), tsid: newTSID(), blockGen: c.blockGeneration(),
 		slots: make(chan struct{}, max(1, c.cfg.Concurrency)),
 	}
 }
 
 type WebProvider struct {
-	client    *WebClient
-	unlimited bool
-	sent      int
-	bsid      string
-	tsid      string
+	client   *WebClient
+	sent     int
+	bsid     string
+	tsid     string
+	blockGen int64
 
 	slots chan struct{}
 
@@ -245,7 +274,11 @@ func withTokens[T any](ctx context.Context, p *WebProvider, call func(context.Co
 		var zero T
 		return zero, renewErr
 	}
-	return call(ctx, tokens)
+	value, err = call(ctx, tokens)
+	if blocked, ok := errors.AsType[*BlockedError](err); ok && tokensExpired(err) {
+		p.client.tripBlock(blocked)
+	}
+	return value, err
 }
 
 func (p *WebProvider) SearchVideos(ctx context.Context, tag, cursor string) (SearchPage, error) {
@@ -299,31 +332,11 @@ func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build 
 	return value, err
 }
 
-func (p *WebProvider) reserve(ctx context.Context) error {
+func (p *WebProvider) countSent() {
 	c := p.client
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if !p.unlimited {
-		if p.sent >= c.cfg.MaxRequestsPerRun {
-			return ErrLimitReached
-		}
-		sentToday, err := c.log.CountSince(ctx, c.now().Add(-24*time.Hour))
-		if err != nil {
-			return fmt.Errorf("count today's facebook requests: %w", err)
-		}
-		if sentToday+c.inFlight >= c.cfg.MaxRequestsPerDay {
-			return ErrLimitReached
-		}
-	}
 	p.sent++
-	c.inFlight++
-	return nil
-}
-
-func (c *WebClient) finished() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.inFlight--
 }
 
 func (p *WebProvider) takeSlot(ctx context.Context) error {
@@ -348,14 +361,14 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	if err := context.Cause(ctx); err != nil {
 		return zero, false, err
 	}
+	if err := c.blockedSince(p.blockGen); err != nil {
+		return zero, false, err
+	}
 	req, err := build(ctx)
 	if err != nil {
 		return zero, false, fmt.Errorf("build %s request: %w", endpoint, err)
 	}
-	if err := p.reserve(ctx); err != nil {
-		return zero, false, err
-	}
-	defer c.finished()
+	p.countSent()
 
 	started := c.now()
 	status, location, setCookies, body, sendErr := c.send(req, endpoint == EndpointPage)
@@ -386,6 +399,9 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 	value, err := classify(endpoint, status, location, body, parse)
 	if err == nil {
 		c.keepNewerCookies(setCookies)
+	}
+	if blocked, ok := errors.AsType[*BlockedError](err); ok && blocked.Reason.IsBlock() && blocked.MetaError != metaErrorTokensExpired {
+		c.tripBlock(blocked)
 	}
 	record.Outcome, record.Detail = outcomeOf(err)
 	if blocked, ok := errors.AsType[*BlockedError](err); ok {
@@ -419,7 +435,8 @@ func (c *WebClient) send(req *http.Request, followFacebook bool) (int, string, [
 		}
 		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 		resp.Body.Close()
-		setCookies = append(setCookies, resp.Cookies()...)
+		hopCookies := parseSetCookies(resp.Header.Values("Set-Cookie"))
+		setCookies = append(setCookies, hopCookies...)
 		if readErr != nil {
 			return resp.StatusCode, "", setCookies, nil, errors.New("reading the response failed")
 		}
@@ -431,7 +448,7 @@ func (c *WebClient) send(req *http.Request, followFacebook bool) (int, string, [
 		if err != nil || !c.followHost(next.Hostname()) || isLoginOrCheckpoint(next.Path) {
 			return resp.StatusCode, location, setCookies, body, nil
 		}
-		c.keepNewerCookies(resp.Cookies())
+		c.keepNewerCookies(hopCookies)
 		c.setBaseURL(next)
 		redirected, err := http.NewRequestWithContext(req.Context(), http.MethodGet, next.String(), nil)
 		if err != nil {
@@ -476,6 +493,8 @@ func classify[T any](endpoint Endpoint, status int, location string, body []byte
 		}
 	case status == http.StatusTooManyRequests:
 		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopRateLimited}
+	case status == http.StatusUnauthorized:
+		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopLoginRequired}
 	case status >= 200 && status < 300:
 		if blocked := metaFailureIn(endpoint, body); blocked != nil {
 			return zero, blocked

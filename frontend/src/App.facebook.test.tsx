@@ -16,7 +16,7 @@ function run(status: IGRun['status'], fields: Partial<IGRun> = {}): Omit<IGRun, 
     id: 1, hashtag: tag, status, stopReason: null, errorMessage: null, step: null,
     ownersDone: 0, ownersTotal: 0, reelsFound: 0, reelsRead: 0,
     searchPages: 0, requestsSent: 0, queuePosition: null, currentOwner: null, page: 0,
-    unlimited: true, stopRequested: false, createdAt: now, startedAt: null,
+    stopRequested: false, createdAt: now, startedAt: null,
     searchedAt: null, progressAt: null, finishedAt: null,
     ...fields,
   };
@@ -102,7 +102,7 @@ describe('Facebook in the dashboard', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cek Views' })); });
 
     expect(screen.getByText('#starwars segera dimulai')).toBeTruthy();
-    expect(screen.getByText(/bisa berjalan bersamaan dengan run lain/)).toBeTruthy();
+    expect(screen.getByText(/Paling banyak 3 run berjalan bersamaan/)).toBeTruthy();
     await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS); });
     expect(screen.getByText('Menghitung views #starwars di Facebook')).toBeTruthy();
     expect(screen.getByText(/membuka tab Reels Star Wars Fans, halaman ke-2/)).toBeTruthy();
@@ -114,6 +114,10 @@ describe('Facebook in the dashboard', () => {
     expect(read.getAttribute('title')).toBe('Belum terbaca: 1 tidak ditemukan');
     expect(screen.queryByText(/Tidak dihitung/)).toBeNull();
 
+    const list = screen.getByRole('combobox', { name: 'Status Reel' }).closest('details')!;
+    expect(screen.queryByRole('link', { name: 'Star Wars Fans' })).toBeNull();
+    list.open = true;
+    fireEvent(list, new Event('toggle'));
     expect(screen.getByRole('link', { name: 'Star Wars Fans' }).getAttribute('href'))
       .toBe('https://www.facebook.com/reel/2428235731251548/');
     expect(screen.getByRole('link', { name: 'Unduh CSV' }).getAttribute('href'))

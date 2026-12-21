@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"meta-hashtag-views/internal/domain"
+	"meta-hashtag-views/internal/igdomain"
 )
 
 const FBSummaryDisclaimer = "Perkiraan dari Reels yang ditemukan pencarian Facebook. Views tiap Reel dibulatkan oleh Facebook (mis. 229K), jadi totalnya juga perkiraan. Total menjumlahkan views terakhir yang terbaca tiap Reel di semua run; Reel tanpa views dipisahkan, tidak dihitung 0."
@@ -22,7 +22,7 @@ func (r *Repository) fbSummary(ctx context.Context, hashtag string) (domain.Hash
 		RunHistory: []domain.RunRecord{},
 		Disclaimer: FBSummaryDisclaimer,
 	}
-	states, err := r.FBReelStates(ctx, hashtag, time.Now().Unix())
+	states, err := r.FBReelStates(ctx, hashtag, FBAllRuns)
 	if err != nil {
 		return summary, err
 	}
@@ -47,7 +47,7 @@ func (r *Repository) fbSummary(ctx context.Context, hashtag string) (domain.Hash
 }
 
 func (r *Repository) fbVideos(ctx context.Context, hashtag string, opts domain.VideoQueryOptions) ([]domain.VideoViewRow, error) {
-	states, err := r.FBReelStates(ctx, hashtag, time.Now().Unix())
+	states, err := r.FBReelStates(ctx, hashtag, FBAllRuns)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (r *Repository) fbVideos(ctx context.Context, hashtag string, opts domain.V
 			Platform:      domain.PlatformFacebook,
 			Hashtag:       hashtag,
 			VideoID:       l.VideoID,
-			Permalink:     l.Permalink,
+			Permalink:     igdomain.FBReelPermalink(l.VideoID, l.Permalink),
 			AuthorName:    l.OwnerName,
 			Caption:       l.Caption,
 			MediaType:     "reel",

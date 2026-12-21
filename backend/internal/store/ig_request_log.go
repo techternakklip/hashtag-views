@@ -33,3 +33,11 @@ func (r *Repository) IGCountRequestsSince(ctx context.Context, since int64) (int
 	}
 	return n, nil
 }
+
+func (r *Repository) IGDeleteRequestLogBefore(ctx context.Context, before int64) (int64, error) {
+	res, err := r.db.ExecContext(ctx, `DELETE FROM ig_request_log WHERE created_at < ?`, before)
+	if err != nil {
+		return 0, fmt.Errorf("prune ig_request_log: %w", err)
+	}
+	return res.RowsAffected()
+}

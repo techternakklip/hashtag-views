@@ -28,7 +28,6 @@ type Facebook struct {
 	Cookie       facebook.SessionCookie
 	CopiedCookie facebook.SessionCookie
 	Limits       fbengine.Limits
-	Unlimited    bool
 }
 
 type facebookQueryFile struct {
@@ -68,14 +67,8 @@ type facebookFile struct {
 		Concurrency       int `json:"concurrency"`
 	} `json:"pacing"`
 	Limits struct {
-		Unlimited                  bool `json:"unlimited"`
-		MaxSearchPages             int  `json:"max_search_pages"`
-		MaxOwnersPerRun            int  `json:"max_owners_per_run"`
-		MaxProfilePages            int  `json:"max_profile_pages"`
-		MaxRequestsPerRun          int  `json:"max_requests_per_run"`
-		MaxRequestsPerDay          int  `json:"max_requests_per_day"`
-		StopSearchAfterEmptyPages  int  `json:"stop_search_after_empty_pages"`
-		StopProfileAfterEmptyPages int  `json:"stop_profile_after_empty_pages"`
+		StopSearchAfterEmptyPages  int `json:"stop_search_after_empty_pages"`
+		StopProfileAfterEmptyPages int `json:"stop_profile_after_empty_pages"`
 	} `json:"limits"`
 }
 
@@ -109,24 +102,6 @@ func LoadFacebook(path string, getenv func(string) string) (Facebook, error) {
 		return Facebook{}, err
 	}
 
-	maxRequestsPerDay := f.Limits.MaxRequestsPerDay
-	if raw := strings.TrimSpace(getenv("FB_MAX_REQUESTS_PER_DAY")); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 {
-			return Facebook{}, fmt.Errorf("FB_MAX_REQUESTS_PER_DAY must be a positive integer, got %q", raw)
-		}
-		maxRequestsPerDay = n
-	}
-
-	unlimited := f.Limits.Unlimited
-	if raw := strings.TrimSpace(getenv("FB_UNLIMITED")); raw != "" {
-		b, err := strconv.ParseBool(raw)
-		if err != nil {
-			return Facebook{}, fmt.Errorf("FB_UNLIMITED must be true or false, got %q", raw)
-		}
-		unlimited = b
-	}
-
 	concurrency := f.Pacing.Concurrency
 	if raw := strings.TrimSpace(getenv("FB_CONCURRENCY")); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -154,20 +129,14 @@ func LoadFacebook(path string, getenv func(string) string) (Facebook, error) {
 			RetryAfter:         seconds(f.Pacing.RetryAfterSeconds),
 			Timeout:            seconds(f.Pacing.TimeoutSeconds),
 			Concurrency:        concurrency,
-			MaxRequestsPerRun:  f.Limits.MaxRequestsPerRun,
-			MaxRequestsPerDay:  maxRequestsPerDay,
 		},
 		Cookie:       cookie,
 		CopiedCookie: cookie,
 		Limits: fbengine.Limits{
-			MaxSearchPages:             f.Limits.MaxSearchPages,
-			MaxOwnersPerRun:            f.Limits.MaxOwnersPerRun,
-			MaxProfilePages:            f.Limits.MaxProfilePages,
 			StopSearchAfterEmptyPages:  f.Limits.StopSearchAfterEmptyPages,
 			StopProfileAfterEmptyPages: f.Limits.StopProfileAfterEmptyPages,
 			OwnerWorkers:               concurrency,
 		},
-		Unlimited: unlimited,
 	}, nil
 }
 
@@ -268,10 +237,8 @@ func (f facebookFile) problems() []string {
 		add("pacing: concurrency must be from 1 to %d", MaxConcurrency)
 	}
 	limits := f.Limits
-	if limits.MaxSearchPages < 1 || limits.MaxOwnersPerRun < 1 || limits.MaxProfilePages < 1 ||
-		limits.MaxRequestsPerRun < 1 || limits.MaxRequestsPerDay < 1 || limits.StopSearchAfterEmptyPages < 1 ||
-		limits.StopProfileAfterEmptyPages < 1 {
-		add("limits: every limit must be at least 1")
+	if limits.StopSearchAfterEmptyPages < 1 || limits.StopProfileAfterEmptyPages < 1 {
+		add("limits: stop_search_after_empty_pages and stop_profile_after_empty_pages must be at least 1")
 	}
 	return p
 }

@@ -1,6 +1,10 @@
 package facebook
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"meta-hashtag-views/internal/igdomain"
+)
 
 type pageInfoPayload struct {
 	HasNextPage bool   `json:"has_next_page"`
@@ -99,7 +103,10 @@ func parseSearchPage(body []byte) (SearchPage, error) {
 		if videoID == "" {
 			continue
 		}
-		if len(story.Actors) == 0 || story.Actors[0].ID == "" || story.CreationTime == 0 {
+		if !igdomain.ValidFBVideoID(videoID) {
+			return SearchPage{}, unrecognized(EndpointSearch)
+		}
+		if len(story.Actors) == 0 || !igdomain.ValidFBOwnerID(story.Actors[0].ID) || story.CreationTime == 0 {
 			return SearchPage{}, unrecognized(EndpointSearch)
 		}
 		page.Items = append(page.Items, SearchItem{
@@ -108,7 +115,7 @@ func parseSearchPage(body []byte) (SearchPage, error) {
 			Owner:     Owner{ID: story.Actors[0].ID, Name: story.Actors[0].Name},
 			Caption:   story.caption(),
 			CreatedAt: story.CreationTime,
-			Permalink: story.PermalinkURL,
+			Permalink: igdomain.FBReelPermalink(videoID, story.PermalinkURL),
 		})
 	}
 	if len(results.Edges) > 0 && stories == 0 {

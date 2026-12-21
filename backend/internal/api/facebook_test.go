@@ -21,7 +21,7 @@ const fbTag = "starwars"
 
 var (
 	fbAlice  = facebook.Owner{ID: "1001", Name: "Alice"}
-	fbLimits = fbengine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10, StopSearchAfterEmptyPages: 5}
+	fbLimits = fbengine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 25}
 )
 
 func fbJSON(t *testing.T, v any) []byte {
@@ -85,9 +85,9 @@ func newFBWorld(t *testing.T, configure func(h *Handler) *Handler) *fbWorld {
 	repo := store.NewRepository(db)
 
 	p := facebook.NewFixtureProvider(os.DirFS("../facebook/testdata"))
-	p.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, ""), fbSearchBody(t, "", "v1", "v2"))
-	p.ServeBody(facebook.EndpointReelsSection, facebook.ReelsKey(fbAlice.ID, ""), fbTabBody(t, [2]string{"v1", "229K"}, [2]string{"v2", "1.7M"}))
-	runner := service.NewFBRunner(repo, func(bool) service.FBRunProvider { return p }, fbLimits)
+	p.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, ""), fbSearchBody(t, "", "101", "102"))
+	p.ServeBody(facebook.EndpointReelsSection, facebook.ReelsKey(fbAlice.ID, ""), fbTabBody(t, [2]string{"101", "229K"}, [2]string{"102", "1.7M"}))
+	runner := service.NewFBRunner(repo, func() service.FBRunProvider { return p }, fbLimits)
 
 	handler := NewHandler(repo)
 	handler = configure(handler)
@@ -182,7 +182,7 @@ func TestFBARunIsQueuedThenReadWithItsRoundedTotalAndLabels(t *testing.T) {
 			t.Errorf("reel = %v", reel)
 		}
 	}
-	if labels["v1"] != "229K" || labels["v2"] != "1.7M" {
+	if labels["101"] != "229K" || labels["102"] != "1.7M" {
 		t.Errorf("labels = %v", labels)
 	}
 
@@ -203,14 +203,14 @@ func TestFBARunIsQueuedThenReadWithItsRoundedTotalAndLabels(t *testing.T) {
 func TestFBCanFinishSearchAndContinueTheSameRun(t *testing.T) {
 	var w *fbWorld
 	w = newFBWorld(t, withFB(&w))
-	w.fixture.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, ""), fbSearchBody(t, "page-2", "v1"))
-	w.fixture.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, "page-2"), fbSearchBody(t, "", "v2"))
+	w.fixture.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, ""), fbSearchBody(t, "page-2", "101"))
+	w.fixture.ServeBody(facebook.EndpointSearch, facebook.SearchKey(fbTag, "page-2"), fbSearchBody(t, "", "102"))
 	_, started := w.post("/api/facebook/runs", "application/json", `{"hashtag":"starwars"}`)
 	runPath := "/api/facebook/runs/" + jsonNumber(started["id"].(float64))
 	if status, _ := w.post(runPath+"/finish-search", "application/json", "{}"); status != http.StatusConflict {
 		t.Fatalf("finish queued search = %d, want 409", status)
 	}
-	w.runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider {
+	w.runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
 		return finishOnPage{FixtureProvider: w.fixture, page: "page-2", finish: func() {
 			if status, body := w.post(runPath+"/finish-search", "application/json", "{}"); status != http.StatusAccepted {
 				t.Errorf("finish active search = %d %v, want 202", status, body)
@@ -233,7 +233,7 @@ func TestFBARunningRunShowsTheOwnersBeingRead(t *testing.T) {
 	_, started := w.post("/api/facebook/runs", "application/json", `{"hashtag":"starwars"}`)
 	runPath := "/api/facebook/runs/" + jsonNumber(started["id"].(float64))
 	var seen map[string]any
-	w.runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider {
+	w.runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
 		return onOwnerReels{FixtureProvider: w.fixture, read: func() { _, seen = w.get(runPath) }}
 	}, fbLimits)
 

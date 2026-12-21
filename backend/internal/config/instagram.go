@@ -3,7 +3,6 @@ package config
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -24,9 +23,7 @@ type Instagram struct {
 	Web          instagram.WebConfig
 	Cookie       instagram.SessionCookie
 	CopiedCookie instagram.SessionCookie
-	Credentials  instagram.Credentials
 	Limits       engine.Limits
-	Unlimited    bool
 }
 
 type queryFile struct {
@@ -53,10 +50,6 @@ type instagramFile struct {
 		Path    string            `json:"path"`
 		Headers map[string]string `json:"headers"`
 	} `json:"page"`
-	Login struct {
-		PagePath string `json:"page_path"`
-		Path     string `json:"path"`
-	} `json:"login"`
 	UserAgent    string            `json:"user_agent"`
 	AppID        string            `json:"app_id"`
 	Headers      map[string]string `json:"headers"`
@@ -69,14 +62,8 @@ type instagramFile struct {
 		TimeoutSeconds    int `json:"timeout_seconds"`
 	} `json:"pacing"`
 	Limits struct {
-		Unlimited                  bool `json:"unlimited"`
-		MaxSearchPages             int  `json:"max_search_pages"`
-		MaxOwnersPerRun            int  `json:"max_owners_per_run"`
-		MaxProfilePages            int  `json:"max_profile_pages"`
-		MaxRequestsPerRun          int  `json:"max_requests_per_run"`
-		MaxRequestsPerDay          int  `json:"max_requests_per_day"`
-		StopSearchAfterEmptyPages  int  `json:"stop_search_after_empty_pages"`
-		StopProfileAfterEmptyPages int  `json:"stop_profile_after_empty_pages"`
+		StopSearchAfterEmptyPages  int `json:"stop_search_after_empty_pages"`
+		StopProfileAfterEmptyPages int `json:"stop_profile_after_empty_pages"`
 	} `json:"limits"`
 }
 
@@ -102,39 +89,9 @@ func LoadInstagram(path string, getenv func(string) string) (Instagram, error) {
 		return Instagram{}, fmt.Errorf("%s is not ready:\n  - %s", path, strings.Join(problems, "\n  - "))
 	}
 
-	credentials, err := instagram.NewCredentials(getenv("IG_USERNAME"), getenv("IG_PASSWORD"))
+	cookie, err := instagram.NewSessionCookie(getenv("IG_SESSION_COOKIE"))
 	if err != nil {
 		return Instagram{}, err
-	}
-	var cookie instagram.SessionCookie
-	switch rawCookie := strings.TrimSpace(getenv("IG_SESSION_COOKIE")); {
-	case rawCookie != "":
-		if cookie, err = instagram.NewSessionCookie(rawCookie); err != nil {
-			return Instagram{}, err
-		}
-	case !credentials.Set():
-		return Instagram{}, errors.New("set IG_USERNAME and IG_PASSWORD of the dummy account (or a copied IG_SESSION_COOKIE)")
-	}
-	if credentials.Set() && (!strings.HasPrefix(f.Login.PagePath, "/") || !strings.HasPrefix(f.Login.Path, "/")) {
-		return Instagram{}, fmt.Errorf("%s: login.page_path and login.path must start with /: IG_USERNAME needs them to sign in", path)
-	}
-
-	maxRequestsPerDay := f.Limits.MaxRequestsPerDay
-	if raw := strings.TrimSpace(getenv("IG_MAX_REQUESTS_PER_DAY")); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 {
-			return Instagram{}, fmt.Errorf("IG_MAX_REQUESTS_PER_DAY must be a positive integer, got %q", raw)
-		}
-		maxRequestsPerDay = n
-	}
-
-	unlimited := f.Limits.Unlimited
-	if raw := strings.TrimSpace(getenv("IG_UNLIMITED")); raw != "" {
-		b, err := strconv.ParseBool(raw)
-		if err != nil {
-			return Instagram{}, fmt.Errorf("IG_UNLIMITED must be true or false, got %q", raw)
-		}
-		unlimited = b
 	}
 
 	concurrency := f.Pacing.Concurrency
@@ -149,37 +106,28 @@ func LoadInstagram(path string, getenv func(string) string) (Instagram, error) {
 	seconds := func(n int) time.Duration { return time.Duration(n) * time.Second }
 	return Instagram{
 		Web: instagram.WebConfig{
-			BaseURL:           strings.TrimRight(f.BaseURL, "/"),
-			GraphQLPath:       f.GraphQLPath,
-			PostDetailPath:    f.PostDetailPath,
-			PagePath:          f.Page.Path,
-			LoginPagePath:     f.Login.PagePath,
-			LoginPath:         f.Login.Path,
-			PageHeaders:       f.Page.Headers,
-			UserAgent:         f.UserAgent,
-			AppID:             f.AppID,
-			Headers:           f.Headers,
-			Form:              f.Form,
-			Search:            f.Search.query(),
-			ProfileReels:      f.ProfileReels.query(),
-			RetryAfter:        seconds(f.Pacing.RetryAfterSeconds),
-			Timeout:           seconds(f.Pacing.TimeoutSeconds),
-			Concurrency:       concurrency,
-			MaxRequestsPerRun: f.Limits.MaxRequestsPerRun,
-			MaxRequestsPerDay: maxRequestsPerDay,
+			BaseURL:        strings.TrimRight(f.BaseURL, "/"),
+			GraphQLPath:    f.GraphQLPath,
+			PostDetailPath: f.PostDetailPath,
+			PagePath:       f.Page.Path,
+			PageHeaders:    f.Page.Headers,
+			UserAgent:      f.UserAgent,
+			AppID:          f.AppID,
+			Headers:        f.Headers,
+			Form:           f.Form,
+			Search:         f.Search.query(),
+			ProfileReels:   f.ProfileReels.query(),
+			RetryAfter:     seconds(f.Pacing.RetryAfterSeconds),
+			Timeout:        seconds(f.Pacing.TimeoutSeconds),
+			Concurrency:    concurrency,
 		},
 		Cookie:       cookie,
 		CopiedCookie: cookie,
-		Credentials:  credentials,
 		Limits: engine.Limits{
-			MaxSearchPages:             f.Limits.MaxSearchPages,
-			MaxOwnersPerRun:            f.Limits.MaxOwnersPerRun,
-			MaxProfilePages:            f.Limits.MaxProfilePages,
 			StopSearchAfterEmptyPages:  f.Limits.StopSearchAfterEmptyPages,
 			StopProfileAfterEmptyPages: f.Limits.StopProfileAfterEmptyPages,
 			OwnerWorkers:               concurrency,
 		},
-		Unlimited: unlimited,
 	}, nil
 }
 
@@ -226,7 +174,7 @@ func (f instagramFile) problems() []string {
 		for name := range headers {
 			for _, banned := range sessionHeaders {
 				if strings.EqualFold(name, banned) {
-					add("%s must not contain %s: the session comes only from the sign-in or IG_SESSION_COOKIE", field, name)
+					add("%s must not contain %s: the session comes only from IG_SESSION_COOKIE", field, name)
 				}
 			}
 		}
@@ -264,14 +212,14 @@ func (f instagramFile) problems() []string {
 			queryProblems(name+".next_page", *q.NextPage, append(placeholders, "{{cursor}}")...)
 		}
 	}
-	checkQuery := func(name string, q queryFile, value string) {
+	checkQuery := func(name string, q queryFile, values ...string) {
 		if q.NextPage != nil {
-			queryProblems(name, q, value)
+			queryProblems(name, q, values...)
 			return
 		}
-		queryProblems(name, q, value, "{{cursor}}")
+		queryProblems(name, q, append(values, "{{cursor}}")...)
 	}
-	checkQuery("search", f.Search, "{{tag}}")
+	checkQuery("search", f.Search, "{{tag}}", "{{search_session_id}}")
 	checkQuery("profile_reels", f.ProfileReels, "{{user_id}}")
 
 	pacing := f.Pacing
@@ -282,10 +230,8 @@ func (f instagramFile) problems() []string {
 		add("pacing: concurrency must be from 1 to %d", MaxConcurrency)
 	}
 	limits := f.Limits
-	if limits.MaxSearchPages < 1 || limits.MaxOwnersPerRun < 1 || limits.MaxProfilePages < 1 ||
-		limits.MaxRequestsPerRun < 1 || limits.MaxRequestsPerDay < 1 || limits.StopSearchAfterEmptyPages < 1 ||
-		limits.StopProfileAfterEmptyPages < 1 {
-		add("limits: every limit must be at least 1")
+	if limits.StopSearchAfterEmptyPages < 1 || limits.StopProfileAfterEmptyPages < 1 {
+		add("limits: stop_search_after_empty_pages and stop_profile_after_empty_pages must be at least 1")
 	}
 	return p
 }

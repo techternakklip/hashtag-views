@@ -8,6 +8,7 @@ const (
 	IGBadRequest IGErrorKind = "bad_request"
 	IGNotFound   IGErrorKind = "not_found"
 	IGConflict   IGErrorKind = "conflict"
+	IGTooMany    IGErrorKind = "too_many"
 	IGInternal   IGErrorKind = "internal"
 )
 

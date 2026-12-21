@@ -30,8 +30,8 @@ type IGTotalReel struct {
 	SeenThisRun   bool
 }
 
-func IGHashtagTotalAt(ctx context.Context, repo *store.Repository, hashtag string, at, runID int64) (IGHashtagTotal, error) {
-	states, err := repo.IGReelStates(ctx, hashtag, at)
+func IGHashtagTotalAt(ctx context.Context, repo *store.Repository, hashtag string, at, upToRun, runID int64) (IGHashtagTotal, error) {
+	states, err := repo.IGReelStates(ctx, hashtag, upToRun)
 	if err != nil {
 		return IGHashtagTotal{}, igInternal("ig reel states", err)
 	}

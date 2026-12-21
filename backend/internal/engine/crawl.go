@@ -20,7 +20,9 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 	var refreshed []Reel
 
 	cursor := ""
+	cursors := map[string]bool{}
 	emptyPages := 0
+	olderInARow := 0
 	for page := 1; ; page++ {
 		result, err := p.ListProfileReels(ctx, ownerID, cursor)
 		if err != nil {
@@ -29,7 +31,6 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 		onPage(page, len(result.Reels))
 
 		oldest := oldestPK(pending)
-		passedOldest := false
 		foundTarget := false
 		for _, r := range result.Reels {
 			if t, ok := pending[r.Code]; ok {
@@ -44,10 +45,15 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 				refreshed = append(refreshed, k)
 				delete(unseen, r.Code)
 			}
-			if !r.Pinned && r.PK < oldest {
-				passedOldest = true
+			switch {
+			case r.Pinned:
+			case r.PK < oldest:
+				olderInARow++
+			default:
+				olderInARow = 0
 			}
 		}
+		passedOldest := olderInARow >= olderInARowToStop
 
 		if foundTarget {
 			emptyPages = 0
@@ -61,16 +67,19 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 		case passedOldest || !result.HasNextPage || result.EndCursor == "":
 			markPending(pending, igdomain.ReelNotFound)
 			return refreshed, nil
-		case !within(page, limits.MaxProfilePages):
+		case emptyPages >= limits.StopProfileAfterEmptyPages:
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil
-		case limits.StopProfileAfterEmptyPages > 0 && emptyPages >= limits.StopProfileAfterEmptyPages:
+		case result.EndCursor == cursor || cursors[result.EndCursor]:
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil
 		}
+		cursors[cursor] = true
 		cursor = result.EndCursor
 	}
 }
+
+const olderInARowToStop = 2
 
 func markPending(pending map[string]*Reel, status igdomain.ReelStatus) {
 	for _, t := range pending {

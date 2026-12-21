@@ -22,7 +22,6 @@ type FBRunRow struct {
 	RequestsSent    int
 	CurrentOwner    string
 	Page            int
-	Unlimited       bool
 	StopRequestedAt int64
 	CreatedAt       int64
 	StartedAt       int64
@@ -54,7 +53,7 @@ type FBRunEnd struct {
 }
 
 const fbRunColumns = `id, hashtag, status, stop_reason, error_message, step, owners_done, owners_total,
-	reels_found, reels_read, search_pages, requests_sent, current_owner, page, unlimited, stop_requested_at,
+	reels_found, reels_read, search_pages, requests_sent, current_owner, page, stop_requested_at,
 	created_at, started_at, searched_at, progress_at, finished_at`
 
 func scanFBRun(row rowScanner) (FBRunRow, error) {
@@ -62,7 +61,7 @@ func scanFBRun(row rowScanner) (FBRunRow, error) {
 	var stopReason, errorMessage, step, currentOwner sql.NullString
 	var stopRequestedAt, startedAt, searchedAt, progressAt, finishedAt sql.NullInt64
 	err := row.Scan(&r.ID, &r.Hashtag, &r.Status, &stopReason, &errorMessage, &step, &r.OwnersDone, &r.OwnersTotal,
-		&r.ReelsFound, &r.ReelsRead, &r.SearchPages, &r.RequestsSent, &currentOwner, &r.Page, &r.Unlimited, &stopRequestedAt,
+		&r.ReelsFound, &r.ReelsRead, &r.SearchPages, &r.RequestsSent, &currentOwner, &r.Page, &stopRequestedAt,
 		&r.CreatedAt, &startedAt, &searchedAt, &progressAt, &finishedAt)
 	r.StopReason, r.ErrorMessage, r.Step, r.CurrentOwner = stopReason.String, errorMessage.String, step.String, currentOwner.String
 	r.StopRequestedAt, r.StartedAt, r.SearchedAt = stopRequestedAt.Int64, startedAt.Int64, searchedAt.Int64
@@ -70,7 +69,11 @@ func scanFBRun(row rowScanner) (FBRunRow, error) {
 	return r, err
 }
 
-func (r *Repository) FBCreateRun(ctx context.Context, hashtag string, unlimited bool, createdAt int64) (int64, bool, error) {
+const FBMaxOpenRuns = 20
+
+var ErrFBQueueFull = errors.New("the facebook queue is full")
+
+func (r *Repository) FBCreateRun(ctx context.Context, hashtag string, createdAt int64) (int64, bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, false, fmt.Errorf("begin fb run tx: %w", err)
@@ -82,8 +85,18 @@ func (r *Repository) FBCreateRun(ctx context.Context, hashtag string, unlimited 
 	} else if busy {
 		return 0, false, nil
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO fb_run (hashtag, status, unlimited, created_at) VALUES (?, 'queued', ?, ?)`,
-		hashtag, unlimited, createdAt)
+	var open int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM fb_run WHERE status IN ('queued', 'running')`).Scan(&open); err != nil {
+		return 0, false, fmt.Errorf("count open fb runs: %w", err)
+	}
+	if open >= FBMaxOpenRuns {
+		return 0, false, ErrFBQueueFull
+	}
+	res, err := tx.ExecContext(ctx, `INSERT INTO fb_run (hashtag, status, created_at) VALUES (?, 'queued', ?)`,
+		hashtag, createdAt)
+	if isUniqueViolation(err) {
+		return 0, false, nil
+	}
 	if err != nil {
 		return 0, false, fmt.Errorf("insert fb run: %w", err)
 	}

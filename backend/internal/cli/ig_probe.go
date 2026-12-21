@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"text/tabwriter"
 	"time"
@@ -31,10 +32,13 @@ var igShortcodePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}$`)
 type igPrintingLog struct {
 	*service.IGRequestLog
 	out io.Writer
+	mu  sync.Mutex
 	n   int
 }
 
 func (l *igPrintingLog) Record(ctx context.Context, r instagram.RequestRecord) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.n++
 	status := "-"
 	if r.Status != 0 {
@@ -59,7 +63,6 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	check := flags.Bool("check", false, "check the config and the cookie and show the requests a probe would send, without sending any")
 	detail := flags.String("detail", "", "send one post-detail request for this Reel code and print what Instagram answered")
 	session := flags.Bool("session", false, "open the instagram.com page, read fb_dtsg and lsd, then send one search with them: two requests, nothing shown")
-	login := flags.Bool("login", false, "sign in as IG_USERNAME, save the session, then read the page tokens with it: three requests, nothing shown")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -82,7 +85,6 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	}
 
 	switch {
-	case *login:
 	case *session:
 		if *tag == "" {
 			*tag = "starwarsindo"
@@ -106,9 +108,6 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	if _, err := ig.UseSavedSession(sessionPath); err != nil {
 		return err
 	}
-	if *login && !ig.Credentials.Set() {
-		return errors.New("make ig-probe-login needs IG_USERNAME and IG_PASSWORD of the dummy account in .env")
-	}
 
 	log := &igPrintingLog{IGRequestLog: service.NewIGRequestLog(repo), out: out}
 	client := instagram.NewWebClient(ig.Web, ig.Cookie, log)
@@ -119,15 +118,6 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 		}
 		fmt.Fprintf(out, "  Instagram sent a newer session; saved in %s (never shown)\n", sessionPath)
 	})
-	if ig.Credentials.Set() {
-		client.SignInWith(ig.Credentials, func(session instagram.SessionCookie) {
-			if err := ig.SaveSession(sessionPath, session); err != nil {
-				fmt.Fprintf(out, "  signed in, but the session could not be saved: %v\n", err)
-				return
-			}
-			fmt.Fprintf(out, "  signed in as the dummy account; session saved in %s (never shown)\n", sessionPath)
-		})
-	}
 	client.KeepUnrecognized(func(endpoint instagram.Endpoint, status int, body []byte) {
 		path := filepath.Join(dataDir, "probe-unrecognized-"+string(endpoint)+".txt")
 		if err := os.WriteFile(path, body, 0o600); err != nil {
@@ -156,35 +146,16 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	}
 	provider := client.NewRun()
 	limits := ig.Limits
-	if ig.Unlimited {
-		provider = client.NewUnlimitedRun()
-		limits = ig.Limits.Unlimited()
-	}
-
-	if *login {
-		fmt.Fprintf(out, "Sign-in: %s, then %s as IG_USERNAME, then %s for the page tokens. Three requests.\n", ig.Web.LoginPagePath, ig.Web.LoginPath, ig.Web.PagePath)
-		err := provider.SignIn(ctx)
-		if err == nil {
-			err = provider.CheckSession(ctx)
-		}
-		if blocked, ok := errors.AsType[*instagram.BlockedError](err); ok {
-			return fmt.Errorf("the sign-in did not work: Instagram answered %s on %s. %s", blocked.Reason, blocked.Endpoint, igSignInAdvice(blocked.Reason))
-		} else if err != nil {
-			return err
-		}
-		fmt.Fprintln(out, "Signed in: the page gave its tokens (not shown) to the new session. Runs use it from now on.")
-		return nil
-	}
 
 	if *session {
-		fmt.Fprintf(out, "Session: %s for fb_dtsg and lsd, then one search for #%s with them. Two requests (more if the app has to sign in).\n", ig.Web.PagePath, hashtag)
+		fmt.Fprintf(out, "Session: %s for fb_dtsg and lsd, then one search for #%s with them. Two requests.\n", ig.Web.PagePath, hashtag)
 		err := provider.CheckSession(ctx)
 		var page instagram.SearchPage
 		if err == nil {
 			page, err = provider.SearchHashtag(ctx, hashtag, "")
 		}
 		if blocked, ok := errors.AsType[*instagram.BlockedError](err); ok {
-			return fmt.Errorf("the session does not work: Instagram answered %s on %s. %s", blocked.Reason, blocked.Endpoint, igSignInAdvice(blocked.Reason))
+			return fmt.Errorf("the session does not work: Instagram answered %s on %s. %s", blocked.Reason, blocked.Endpoint, igSessionAdvice(blocked.Reason))
 		} else if err != nil {
 			return err
 		}
@@ -198,13 +169,8 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 		return igPrintPostDetail(out, *detail, post, err)
 	}
 
-	if ig.Unlimited {
-		fmt.Fprintf(out, "Probe #%s: unlimited (IG_UNLIMITED=true; search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n",
-			hashtag, limits.StopSearchAfterEmptyPages, limits.StopProfileAfterEmptyPages)
-	} else {
-		fmt.Fprintf(out, "Probe #%s: up to %d search pages, %d owners, %d Reels-tab pages per owner, %d requests.\n",
-			hashtag, limits.MaxSearchPages, limits.MaxOwnersPerRun, limits.MaxProfilePages, ig.Web.MaxRequestsPerRun)
-	}
+	fmt.Fprintf(out, "Probe #%s: no page, owner or request cap (search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n",
+		hashtag, limits.StopSearchAfterEmptyPages, limits.StopProfileAfterEmptyPages)
 	fmt.Fprintf(out, "No pause between requests, concurrency %d (IG_CONCURRENCY). Ctrl+C stops it.\n\n", ig.Web.Concurrency)
 
 	result, runErr := engine.Run(ctx, provider, hashtag, limits)
@@ -214,7 +180,7 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	case runErr != nil:
 		return fmt.Errorf("the run ended on an error of ours, nothing above is a total: %w", runErr)
 	case result.StopReason.IsBlock():
-		return fmt.Errorf("stopped: Instagram answered %s. %s", result.StopReason, igSignInAdvice(result.StopReason))
+		return fmt.Errorf("stopped: Instagram answered %s. %s", result.StopReason, igSessionAdvice(result.StopReason))
 	case result.StopReason == igdomain.StopServerError:
 		return fmt.Errorf("stopped: Instagram answered HTTP 5xx twice in a row. The network is fine; open Instagram as the dummy account in a browser: if it loads, copy a fresh Cookie header into IG_SESSION_COOKIE, otherwise Instagram is down, try later")
 	case result.Stopped():
@@ -223,16 +189,12 @@ func runIGProbe(cfg config.Config, repo *store.Repository, args []string, out, s
 	return nil
 }
 
-func igSignInAdvice(reason igdomain.StopReason) string {
+func igSessionAdvice(reason igdomain.StopReason) string {
 	switch reason {
-	case igdomain.StopLoginFailed:
-		return "Check IG_USERNAME and IG_PASSWORD in .env"
-	case igdomain.StopTwoFactorRequired:
-		return "The dummy account asks for a two-factor code, which the app does not enter"
 	case igdomain.StopCheckpoint:
 		return "Sign in to the dummy account in a browser and finish Instagram's check (\"this was me\")"
 	case igdomain.StopLoginRequired:
-		return "Set IG_USERNAME and IG_PASSWORD in .env so the app can sign in, or copy a fresh Cookie header into IG_SESSION_COOKIE"
+		return "Copy a fresh Cookie header of the dummy account into IG_SESSION_COOKIE in .env, then restart the server"
 	default:
 		return "Check the dummy account in a browser before the next run"
 	}
@@ -250,17 +212,11 @@ func igCheckSetup(ctx context.Context, repo *store.Repository, configPath, sessi
 	fmt.Fprintf(out, "Config: %s is complete.\n", configPath)
 	switch {
 	case saved:
-		fmt.Fprintf(out, "Session: the one saved last in %s, from the sign-in or kept fresh from Instagram's answers; used until IG_SESSION_COOKIE changes (whether Instagram still accepts it: make ig-probe-session).\n", sessionPath)
-	case strings.TrimSpace(os.Getenv("IG_SESSION_COOKIE")) != "":
-		fmt.Fprintln(out, "Session: IG_SESSION_COOKIE, copied by hand (whether Instagram still accepts it: make ig-probe-session).")
+		fmt.Fprintf(out, "Session: the one saved last in %s, kept fresh from Instagram's answers; used until IG_SESSION_COOKIE changes (whether Instagram still accepts it: make ig-probe-session).\n", sessionPath)
 	default:
-		fmt.Fprintln(out, "Session: none yet; the first run signs in (or now: make ig-probe-login).")
+		fmt.Fprintln(out, "Session: IG_SESSION_COOKIE, copied by hand (whether Instagram still accepts it: make ig-probe-session).")
 	}
-	if ig.Credentials.Set() {
-		fmt.Fprintln(out, "Sign-in: IG_USERNAME and IG_PASSWORD are set; a run with no session or an expired one signs in, once.")
-	} else {
-		fmt.Fprintln(out, "Sign-in: off (IG_USERNAME and IG_PASSWORD are empty); an expired cookie stops the run.")
-	}
+	fmt.Fprintln(out, "An expired cookie stops the run as login_required: copy a fresh one into IG_SESSION_COOKIE.")
 	fmt.Fprintf(out, "Page tokens: each run reads fb_dtsg and lsd from %s first; av is ds_user_id from the cookie.\n", ig.Web.PagePath)
 
 	sent, err := service.NewIGRequestLog(repo).CountSince(ctx, time.Now().Add(-24*time.Hour))
@@ -268,21 +224,15 @@ func igCheckSetup(ctx context.Context, repo *store.Repository, configPath, sessi
 		return err
 	}
 	pacingDesc := fmt.Sprintf("no pause between requests, concurrency %d", ig.Web.Concurrency)
-	if ig.Unlimited {
-		fmt.Fprintf(out, "Requests in the last 24 hours: %d (IG_UNLIMITED=true, no daily cap).\n", sent)
-		fmt.Fprintf(out, "Budget: %s, unlimited (search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n\n",
-			pacingDesc, ig.Limits.StopSearchAfterEmptyPages, ig.Limits.StopProfileAfterEmptyPages)
-	} else {
-		fmt.Fprintf(out, "Requests in the last 24 hours: %d of %d.\n", sent, ig.Web.MaxRequestsPerDay)
-		fmt.Fprintf(out, "Budget: %s, %d per run, %d search pages, %d owners, %d Reels-tab pages per owner.\n\n",
-			pacingDesc, ig.Web.MaxRequestsPerRun, ig.Limits.MaxSearchPages, ig.Limits.MaxOwnersPerRun, ig.Limits.MaxProfilePages)
-	}
+	fmt.Fprintf(out, "Requests in the last 24 hours: %d (no daily cap).\n", sent)
+	fmt.Fprintf(out, "Budget: %s, no page, owner or request cap (search stops after %d empty pages in a row, a Reels tab after %d pages in a row without a target).\n\n",
+		pacingDesc, ig.Limits.StopSearchAfterEmptyPages, ig.Limits.StopProfileAfterEmptyPages)
 
 	previews, err := ig.Web.Previews(hashtag, "1945400178", "DgYIAlyBaZ5")
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "The requests a probe of #%s would send (the sign-in only when needed; an example owner and Reel for the last three):\n", hashtag)
+	fmt.Fprintf(out, "The requests a probe of #%s would send (an example owner and Reel for the last three):\n", hashtag)
 	for _, p := range previews {
 		fmt.Fprintf(out, "\n  %s\n    %s %s%s\n", p.Name, p.Method, ig.Web.BaseURL, p.Path)
 		if p.DocID != "" {

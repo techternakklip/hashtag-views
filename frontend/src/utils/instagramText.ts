@@ -19,14 +19,6 @@ function stopReasons(platform: EnginePlatform): Record<IGStopReason, StopText> {
       reason: `${label} meminta verifikasi akun dummy.`,
       next: 'Minta developer membuka akun dummy di browser dan menyelesaikan verifikasinya.',
     },
-    login_failed: {
-      reason: 'Login otomatis ke akun dummy ditolak.',
-      next: 'Minta developer memeriksa akun dummy dan cookie sesinya.',
-    },
-    two_factor_required: {
-      reason: 'Akun dummy meminta kode verifikasi dua langkah.',
-      next: 'Minta developer login ke akun dummy di browser, lalu perbarui cookie sesi.',
-    },
     rate_limited: {
       reason: `${label} membatasi permintaan dari akun dummy.`,
       next: 'Beri jeda beberapa jam sebelum mulai lagi, supaya akun dummy tidak makin dibatasi.',
@@ -34,10 +26,6 @@ function stopReasons(platform: EnginePlatform): Record<IGStopReason, StopText> {
     unrecognized_response: {
       reason: `${label} menjawab dengan sesuatu yang tidak dikenali; bisa jadi ada yang berubah di sisi ${label}.`,
       next: `Minta developer memeriksanya dengan ${probe}.`,
-    },
-    limit_reached: {
-      reason: 'Batas request per run atau per hari tercapai.',
-      next: 'Coba lagi besok, atau mulai dengan hashtag yang lebih kecil.',
     },
     unreachable: {
       reason: `${label} tidak bisa dihubungi.`,
@@ -51,10 +39,6 @@ function stopReasons(platform: EnginePlatform): Record<IGStopReason, StopText> {
       reason: 'Run dihentikan.',
       next: 'Reel yang sudah dibaca tersimpan dan masuk ke total hashtag. Mulai lagi kapan saja.',
     },
-    cooldown: {
-      reason: `Run tidak dijalankan karena ${label} sedang dalam masa jeda.`,
-      next: 'Mulai lagi kapan saja.',
-    },
   };
 }
 
@@ -65,7 +49,7 @@ const STOP_REASONS: Record<EnginePlatform, Record<IGStopReason, StopText>> = {
 };
 
 export const IG_RUN_STATUS_LABELS: Record<IGRunStatus, string> = {
-  queued: 'Segera dimulai',
+  queued: 'Menunggu giliran',
   running: 'Berjalan',
   succeeded: 'Selesai',
   stopped: 'Berhenti',

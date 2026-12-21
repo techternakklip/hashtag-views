@@ -126,7 +126,7 @@ func TestFBABlockOnOneOwnerStopsTheOtherWorkersAndKeepsWhatWasRead(t *testing.T)
 			t.Errorf("%s of the blocked owner = %q, want blocked", r.VideoID, r.Status)
 		case r.Owner.ID == alice.ID && r.Status != igdomain.ReelCounted && r.Status != igdomain.ReelBlocked:
 			t.Errorf("%s = %q, want counted if read before the block, else blocked", r.VideoID, r.Status)
-		case r.VideoID == "a1" && r.Status == igdomain.ReelCounted && (r.PlayCount == nil || *r.PlayCount != 1500):
+		case nameOf(r.VideoID) == "a1" && r.Status == igdomain.ReelCounted && (r.PlayCount == nil || *r.PlayCount != 1500):
 			t.Errorf("a1 counted with %v views, want the 1500 read", r.PlayCount)
 		}
 	}
@@ -155,24 +155,4 @@ func TestFBAStopWhileOwnersAreReadEndsEveryWorkerAsCancelled(t *testing.T) {
 			t.Errorf("%s has no status after the stop", r.VideoID)
 		}
 	}
-}
-
-func TestFBTheOwnerCapHoldsWithSeveralWorkers(t *testing.T) {
-	w := newWorld(t)
-	w.threeOwners()
-	limits := withWorkers(3)
-	limits.MaxOwnersPerRun = 1
-
-	result := w.run(limits, fbengine.Options{})
-
-	for _, call := range w.reelsCalls() {
-		if call[:4] != alice.ID {
-			t.Errorf("Reels tab of %s was read, want only Alice's (most targets, owner cap 1)", call)
-		}
-	}
-	assertStop(t, result, igdomain.StopLimitReached)
-	assertReels(t, result.Reels, map[string]want{
-		"a1": counted(1500), "a2": counted(2000),
-		"b1": leftOut(igdomain.ReelLimitReached), "c1": leftOut(igdomain.ReelLimitReached),
-	})
 }

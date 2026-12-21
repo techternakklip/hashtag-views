@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "test": "vitest run",
+    "test": "tsc -p tsconfig.test.json && vitest run",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "preview": "vite preview"
   },
   "dependencies": {

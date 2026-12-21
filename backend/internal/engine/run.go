@@ -65,7 +65,7 @@ func Run(ctx context.Context, p instagram.Provider, tag string, limits Limits) (
 
 func RunWith(ctx context.Context, p instagram.Provider, tag string, limits Limits, opts Options) (Result, error) {
 	if !limits.valid() {
-		return Result{}, fmt.Errorf("engine: limits must not be negative, and search needs a page limit or an empty-page stop, got %+v", limits)
+		return Result{}, fmt.Errorf("%w, got %+v", ErrInvalidLimits, limits)
 	}
 	report := opts.Progress
 	if report == nil {
@@ -104,9 +104,6 @@ func RunWith(ctx context.Context, p instagram.Provider, tag string, limits Limit
 	}
 	groups := groupByOwner(result.Reels, known)
 	progress := Progress{Step: StepOwners, ReelsFound: len(result.Reels), SearchPages: searchPages, OwnersTotal: publicOwners(groups)}
-	if limits.MaxOwnersPerRun > 0 {
-		progress.OwnersTotal = min(progress.OwnersTotal, limits.MaxOwnersPerRun)
-	}
 	report(progress)
 
 	crawl := crawlOwners(ctx, p, groups, limits, &result, &progress, report, event)
@@ -115,8 +112,6 @@ func RunWith(ctx context.Context, p instagram.Provider, tag string, limits Limit
 		return stop(result, context.Cause(ctx))
 	case crawl.err != nil:
 		return stop(result, crawl.err)
-	case crawl.ownersLeft:
-		return stop(result, instagram.ErrLimitReached)
 	}
 	return result, nil
 }
@@ -132,8 +127,7 @@ type ownerUpdate struct {
 }
 
 type crawlOutcome struct {
-	err        error
-	ownersLeft bool
+	err error
 }
 
 func crawlOwners(ctx context.Context, p instagram.Provider, groups []ownerTargets, limits Limits, result *Result, progress *Progress, report func(Progress), event func(OwnerEvent)) crawlOutcome {
@@ -144,7 +138,7 @@ func crawlOwners(ctx context.Context, p instagram.Provider, groups []ownerTarget
 	workers := max(1, limits.OwnerWorkers)
 	var active []ActiveOwner
 	var outcome crawlOutcome
-	running, dispatched := 0, 0
+	running := 0
 
 	reportActive := func(current ActiveOwner) {
 		progress.CurrentOwner, progress.Page = current.Owner, current.Page
@@ -162,7 +156,6 @@ func crawlOwners(ctx context.Context, p instagram.Provider, groups []ownerTarget
 	}
 
 	start := func(g ownerTargets) {
-		dispatched++
 		running++
 		event(OwnerEvent{Kind: OwnerChecking, Owner: g.owner.Username})
 		active = append(active, ActiveOwner{Owner: g.owner.Username})
@@ -207,7 +200,7 @@ func crawlOwners(ctx context.Context, p instagram.Provider, groups []ownerTarget
 
 	next := 0
 	for {
-		for next < len(groups) && running < workers && workersCtx.Err() == nil && !outcome.ownersLeft {
+		for next < len(groups) && running < workers && workersCtx.Err() == nil {
 			g := groups[next]
 			switch {
 			case g.owner.Private:
@@ -215,9 +208,6 @@ func crawlOwners(ctx context.Context, p instagram.Provider, groups []ownerTarget
 				progress.OwnersSkipped++
 				event(OwnerEvent{Kind: OwnerSkipped, Owner: g.owner.Username})
 				report(*progress)
-			case !within(dispatched, limits.MaxOwnersPerRun):
-				outcome.ownersLeft = true
-				continue
 			default:
 				start(g)
 			}
@@ -269,13 +259,11 @@ func stopReasonFor(err error) (igdomain.StopReason, bool) {
 		return blocked.Reason, true
 	}
 	switch {
-	case errors.Is(err, instagram.ErrLimitReached):
-		return igdomain.StopLimitReached, true
 	case errors.Is(err, instagram.ErrUnreachable):
 		return igdomain.StopUnreachable, true
 	case errors.Is(err, instagram.ErrServerError):
 		return igdomain.StopServerError, true
-	case errors.Is(err, instagram.ErrStopRequested):
+	case errors.Is(err, instagram.ErrStopRequested), errors.Is(err, context.Canceled):
 		return igdomain.StopCancelled, true
 	default:
 		return "", false

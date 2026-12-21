@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -28,7 +29,6 @@ type FBRun struct {
 	QueuePosition int
 	CurrentOwner  string
 	Page          int
-	Unlimited     bool
 	StopRequested bool
 	CreatedAt     int64
 	StartedAt     int64
@@ -75,12 +75,15 @@ func (l *FBRequestLog) Record(ctx context.Context, r facebook.RequestRecord) err
 	})
 }
 
-func StartFBRun(ctx context.Context, repo *store.Repository, tag string, unlimited bool, now time.Time) (int64, error) {
+func StartFBRun(ctx context.Context, repo *store.Repository, tag string, now time.Time) (int64, error) {
 	hashtag, err := NormalizeIGHashtag(tag)
 	if err != nil {
 		return 0, err
 	}
-	id, created, err := repo.FBCreateRun(ctx, hashtag, unlimited, now.Unix())
+	id, created, err := repo.FBCreateRun(ctx, hashtag, now.Unix())
+	if errors.Is(err, store.ErrFBQueueFull) {
+		return 0, newIGError(IGTooMany, fmt.Sprintf("Antrean Facebook penuh (paling banyak %d run menunggu atau berjalan). Tunggu sampai ada yang selesai, lalu coba lagi.", store.FBMaxOpenRuns), err)
+	}
 	if err != nil {
 		return 0, igInternal("start fb run", err)
 	}
@@ -153,7 +156,7 @@ func GetFBRun(ctx context.Context, repo *store.Repository, id int64) (FBRunDetai
 		if err != nil {
 			return FBRunDetail{}, igInternal("snapshots of fb run", err)
 		}
-		total, err := FBHashtagTotalAt(ctx, repo, row.Hashtag, row.FinishedAt, id)
+		total, err := FBHashtagTotalAt(ctx, repo, row.Hashtag, row.FinishedAt, id, id)
 		if err != nil {
 			return FBRunDetail{}, err
 		}
@@ -178,9 +181,10 @@ func fbGatheredFrom(snapshots []store.FBSnapshotRow, total FBHashtagTotal) FBRun
 		} else {
 			g.LeftOut[igdomain.ReelStatus(s.Status)]++
 		}
-		if isNew[s.VideoID] {
+		switch {
+		case isNew[s.VideoID]:
 			g.New++
-		} else {
+		case igViewsRead(s.Status):
 			g.Refreshed++
 		}
 	}
@@ -216,7 +220,6 @@ func fbRunFrom(row store.FBRunRow, positions map[int64]int) FBRun {
 		QueuePosition: positions[row.ID],
 		CurrentOwner:  row.CurrentOwner,
 		Page:          row.Page,
-		Unlimited:     row.Unlimited,
 		StopRequested: row.StopRequestedAt != 0,
 		CreatedAt:     row.CreatedAt,
 		StartedAt:     row.StartedAt,

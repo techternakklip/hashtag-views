@@ -38,7 +38,4 @@ type WebConfig struct {
 	RetryAfter  time.Duration
 	Timeout     time.Duration
 	Concurrency int
-
-	MaxRequestsPerRun int
-	MaxRequestsPerDay int
 }

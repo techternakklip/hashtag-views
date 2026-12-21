@@ -3,7 +3,6 @@ package service_test
 import (
 	"context"
 	"os"
-	"slices"
 	"testing"
 	"time"
 
@@ -34,33 +33,15 @@ func (w *world) stop(id int64) bool {
 	return running
 }
 
-func TestAnUnlimitedRunIsKeptAsSuchAndGetsAnUncappedProvider(t *testing.T) {
-	w := newWorld(t)
-	w.instagram(searchPage(t, searchItem{"DgL9b2vtei6", 4038591685913340090, prince}), fixture(t, "profile_clips_page1.json"))
-	id, err := service.StartIGRun(context.Background(), w.repo, tag, true, time.Now())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	w.runNext()
-
-	if d := w.detail(id); !d.Run.Unlimited || d.Run.Status != igdomain.RunSucceeded {
-		t.Errorf("run = %+v, want an unlimited run that succeeded", d.Run)
-	}
-	if !slices.Equal(w.unlimitedProviders, []bool{true}) {
-		t.Errorf("providers asked = %v, want one uncapped", w.unlimitedProviders)
-	}
-}
-
-func TestANormalRunGetsACappedProvider(t *testing.T) {
+func TestEachRunGetsItsOwnProvider(t *testing.T) {
 	w := newWorld(t)
 	w.instagram(searchPage(t, searchItem{"DgL9b2vtei6", 4038591685913340090, prince}), fixture(t, "profile_clips_page1.json"))
 	id := w.start(tag)
 
 	w.runNext()
 
-	if d := w.detail(id); d.Run.Unlimited || !slices.Equal(w.unlimitedProviders, []bool{false}) {
-		t.Errorf("run unlimited = %v, providers = %v; want a capped run", d.Run.Unlimited, w.unlimitedProviders)
+	if d := w.detail(id); d.Run.Status != igdomain.RunSucceeded || w.providersMade != 1 {
+		t.Errorf("run = %+v, providers made = %d; want a run that succeeded with one provider", d.Run, w.providersMade)
 	}
 }
 
@@ -77,7 +58,7 @@ func TestStoppingAQueuedRunEndsItAtOnceWithoutARequest(t *testing.T) {
 	if ran, err := w.runner.RunNext(context.Background()); ran || err != nil {
 		t.Errorf("run next: ran %v, err %v; want nothing left to run", ran, err)
 	}
-	if w.unlimitedProviders != nil {
+	if w.providersMade != 0 {
 		t.Error("a provider was made for a stopped run")
 	}
 }
@@ -90,7 +71,7 @@ func TestStoppingARunningRunKeepsWhatWasRead(t *testing.T) {
 	p.ServeBody(instagram.EndpointProfileReels, instagram.ProfileReelsKey(prince.ID, ""), []byte(fixture(t, "profile_clips_page1.json")))
 	id := w.start(tag)
 	var runner *service.IGRunner
-	runner = service.NewIGRunner(w.repo, func(bool) service.IGRunProvider {
+	runner = service.NewIGRunner(w.repo, func() service.IGRunProvider {
 		return stopOnReelsTab{FixtureProvider: p, ownerID: adelheid.ID, stop: func() {
 			if w.stop(id) {
 				runner.Stop(id)

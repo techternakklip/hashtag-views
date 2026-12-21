@@ -1,6 +1,10 @@
 package instagram
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"meta-hashtag-views/internal/igdomain"
+)
 
 type searchPayload struct {
 	Data *struct {
@@ -42,7 +46,7 @@ func parseSearchPage(body []byte) (SearchPage, error) {
 		for _, it := range edge.Node.Items {
 			pk, ok := it.PK.uint64()
 			owner, hasOwner := it.User.owner()
-			if !ok || it.Code == "" || it.MediaType == nil || !hasOwner {
+			if !ok || !igdomain.ValidShortcode(it.Code) || it.MediaType == nil || !hasOwner {
 				return SearchPage{}, unrecognized(EndpointSearch)
 			}
 			page.Items = append(page.Items, SearchItem{

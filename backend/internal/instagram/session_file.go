@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 const sessionOriginPrefix = "from:"
@@ -23,7 +24,7 @@ func ReadSessionFile(path string, copied SessionCookie) (SessionCookie, bool, er
 	}
 	origin, cookie := "", string(raw)
 	if first, rest, ok := strings.Cut(cookie, "\n"); ok && strings.HasPrefix(first, sessionOriginPrefix) {
-		origin, cookie = strings.TrimPrefix(first, sessionOriginPrefix), rest
+		origin, cookie = strings.TrimSpace(strings.TrimPrefix(first, sessionOriginPrefix)), rest
 	}
 	if copied.value != nil && origin != fingerprint(copied) {
 		return SessionCookie{}, false, nil
@@ -40,15 +41,36 @@ func WriteSessionFile(path string, session, copied SessionCookie) error {
 		return fmt.Errorf("save the session: %w", err)
 	}
 	content := sessionOriginPrefix + fingerprint(copied) + "\n" + session.raw()
-	temp := path + ".tmp"
-	if err := os.WriteFile(temp, []byte(content), 0o600); err != nil {
+	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return fmt.Errorf("save the session: %w", err)
 	}
-	if err := os.Rename(temp, path); err != nil {
-		os.Remove(temp)
+	defer os.Remove(temp.Name())
+	_, err = temp.WriteString(content)
+	if err == nil {
+		err = temp.Sync()
+	}
+	if closeErr := temp.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = renameOver(temp.Name(), path)
+	}
+	if err != nil {
 		return fmt.Errorf("save the session: %w", err)
 	}
 	return nil
+}
+
+func renameOver(from, to string) error {
+	var err error
+	for try := range 20 {
+		if err = os.Rename(from, to); err == nil || !errors.Is(err, fs.ErrPermission) {
+			return err
+		}
+		time.Sleep(time.Duration(try+1) * 5 * time.Millisecond)
+	}
+	return err
 }
 
 func fingerprint(c SessionCookie) string {

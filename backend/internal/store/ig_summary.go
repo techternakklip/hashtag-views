@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"meta-hashtag-views/internal/domain"
+	"meta-hashtag-views/internal/igdomain"
 )
 
 const IGSummaryDisclaimer = "Perkiraan dari Reels \"Top\" yang ditemukan pencarian Instagram. Total menjumlahkan views terakhir yang terbaca tiap Reel di semua run; Reel tanpa views (disembunyikan, privat, tidak ditemukan) dipisahkan, tidak dihitung 0."
@@ -30,7 +31,7 @@ func (r *Repository) igSummary(ctx context.Context, hashtag string) (domain.Hash
 		RunHistory: []domain.RunRecord{},
 		Disclaimer: IGSummaryDisclaimer,
 	}
-	states, err := r.IGReelStates(ctx, hashtag, time.Now().Unix())
+	states, err := r.IGReelStates(ctx, hashtag, IGAllRuns)
 	if err != nil {
 		return summary, err
 	}
@@ -55,7 +56,7 @@ func (r *Repository) igSummary(ctx context.Context, hashtag string) (domain.Hash
 }
 
 func (r *Repository) igVideos(ctx context.Context, hashtag string, opts domain.VideoQueryOptions) ([]domain.VideoViewRow, error) {
-	states, err := r.IGReelStates(ctx, hashtag, time.Now().Unix())
+	states, err := r.IGReelStates(ctx, hashtag, IGAllRuns)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +76,7 @@ func (r *Repository) igVideos(ctx context.Context, hashtag string, opts domain.V
 			Platform:      domain.PlatformInstagram,
 			Hashtag:       hashtag,
 			VideoID:       l.Code,
-			Permalink:     "https://www.instagram.com/reel/" + l.Code + "/",
+			Permalink:     igdomain.ReelPermalink(l.Code),
 			AuthorName:    l.OwnerUsername,
 			Caption:       l.Caption,
 			MediaType:     "reel",
@@ -124,7 +125,7 @@ func sortAndLimitVideos(rows []domain.VideoViewRow, opts domain.VideoQueryOption
 	if limit <= 0 || limit > 2000 {
 		limit = 500
 	}
-	if len(rows) > limit {
+	if !opts.All && len(rows) > limit {
 		rows = rows[:limit]
 	}
 	return rows

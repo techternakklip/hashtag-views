@@ -137,30 +137,22 @@ func TestFBOneRunWithOneSlotSendsOneRequestAtATime(t *testing.T) {
 	}
 }
 
-func TestFBTheRunCapHoldsWhenWorkersRaceForTheLastRequests(t *testing.T) {
+func TestFBEveryRequestOfARunIsCountedWhenWorkersRace(t *testing.T) {
 	server, _, posts := slowFacebook(t, 10*time.Millisecond)
-	c, _ := concurrentClient(t, server, func(cfg *WebConfig) {
-		cfg.Concurrency = 3
-		cfg.MaxRequestsPerRun = 6
-	})
+	c, _ := concurrentClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 3 })
 	run := c.NewRun()
 	if err := run.CheckSession(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	var refused atomic.Int32
 
 	inParallel(10, func() {
-		_, err := run.SearchVideos(context.Background(), "starwars", "")
-		switch {
-		case errors.Is(err, ErrLimitReached):
-			refused.Add(1)
-		case err != nil:
+		if _, err := run.SearchVideos(context.Background(), "starwars", ""); err != nil {
 			t.Error(err)
 		}
 	})
 
-	if posts.Load() != 5 || run.RequestsSent() != 6 || refused.Load() != 5 {
-		t.Errorf("searches %d (counted %d with the page), refused %d; want 5, 6 and 5", posts.Load(), run.RequestsSent(), refused.Load())
+	if posts.Load() != 10 || run.RequestsSent() != 11 {
+		t.Errorf("searches %d (counted %d with the page); want 10 and 11", posts.Load(), run.RequestsSent())
 	}
 }
 

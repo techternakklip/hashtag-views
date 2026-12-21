@@ -39,7 +39,7 @@ func (s fbSearchesMeet) SearchVideos(ctx context.Context, tag, cursor string) (f
 
 func twoRuns(t *testing.T) *fbWorld {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "1K"})})
 	w.p.ServeBody(facebook.EndpointSearch, facebook.SearchKey("mandalorian", ""), fbSearchBody(t, ""))
 	return w
 }
@@ -70,7 +70,7 @@ func loopUntilFinished(t *testing.T, w *fbWorld, runner *service.FBRunner, ids .
 func TestFBTwoQueuedRunsRunAtTheSameTime(t *testing.T) {
 	w := twoRuns(t)
 	meet := fbSearchesMeet{FixtureProvider: w.p, arrived: &atomic.Int32{}, both: make(chan struct{})}
-	runner := service.NewFBRunner(w.repo, func(bool) service.FBRunProvider { return meet }, fbLimits)
+	runner := service.NewFBRunner(w.repo, func() service.FBRunProvider { return meet }, fbLimits)
 	starwars, mandalorian := w.start(fbTag), w.start("mandalorian")
 
 	loopUntilFinished(t, w, runner, starwars, mandalorian)
@@ -94,7 +94,7 @@ func TestFBStoppingOneOfTwoRunningRunsLeavesTheOtherRunning(t *testing.T) {
 			runner.Stop(starwars)
 		}
 	}}
-	runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider { return meet }, fbLimits)
+	runner = service.NewFBRunner(w.repo, func() service.FBRunProvider { return meet }, fbLimits)
 
 	loopUntilFinished(t, w, runner, starwars, mandalorian)
 
@@ -108,11 +108,11 @@ func TestFBStoppingOneOfTwoRunningRunsLeavesTheOtherRunning(t *testing.T) {
 
 func TestFBARunningRunShowsTheOwnersItsWorkersAreReading(t *testing.T) {
 	w := newFBWorld(t)
-	w.facebook(fbSearchBody(t, "", fbFound{"v1", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"v1", "1K"})})
+	w.facebook(fbSearchBody(t, "", fbFound{"101", fbAlice}), map[facebook.Owner][]byte{fbAlice: fbTabBody(t, fbOnTab{"101", "1K"})})
 	id := w.start(fbTag)
 	var seen []service.FBActiveOwner
 	var runner *service.FBRunner
-	runner = service.NewFBRunner(w.repo, func(bool) service.FBRunProvider {
+	runner = service.NewFBRunner(w.repo, func() service.FBRunProvider {
 		return hooked{FixtureProvider: w.p, onReels: func(string, string) { seen = runner.ActiveOwners(id) }}
 	}, fbLimits)
 

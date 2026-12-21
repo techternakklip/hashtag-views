@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -13,7 +15,6 @@ import (
 )
 
 type FacebookRuns struct {
-	Unlimited    bool
 	Wake         func()
 	Stop         func(id int64)
 	FinishSearch func(context.Context, int64) error
@@ -38,7 +39,6 @@ type fbRunPayload struct {
 	QueuePosition *int    `json:"queuePosition"`
 	CurrentOwner  *string `json:"currentOwner"`
 	Page          int     `json:"page"`
-	Unlimited     bool    `json:"unlimited"`
 	StopRequested bool    `json:"stopRequested"`
 	CreatedAt     string  `json:"createdAt"`
 	StartedAt     *string `json:"startedAt"`
@@ -163,9 +163,17 @@ func (h *Handler) StartFBRun(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Isi permintaan tidak bisa dibaca.")
 		return
 	}
-	id, err := service.StartFBRun(r.Context(), h.repo, req.Hashtag, h.facebook.Unlimited, time.Now())
+	at := h.nowFn()
+	if wait, ok := h.fbStarts.take(at); !ok {
+		seconds := int(math.Ceil(wait.Seconds()))
+		w.Header().Set("Retry-After", strconv.Itoa(seconds))
+		writeError(w, http.StatusTooManyRequests, fmt.Sprintf("Terlalu banyak run Facebook dimulai (paling banyak %d per menit). Coba lagi dalam %d detik.", igMaxStartsPerWindow, seconds))
+		return
+	}
+	id, err := service.StartFBRun(r.Context(), h.repo, req.Hashtag, time.Now())
 	if err != nil {
-		writeIGError(w, err)
+		h.fbStarts.undo(at)
+		h.writeIGError(w, err)
 		return
 	}
 	if h.facebook.Wake != nil {
@@ -188,7 +196,7 @@ func (h *Handler) StopFBRun(w http.ResponseWriter, r *http.Request) {
 	}
 	running, err := service.StopFBRun(r.Context(), h.repo, id, time.Now())
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	if running && h.facebook.Stop != nil {
@@ -214,7 +222,7 @@ func (h *Handler) FinishFBSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.facebook.FinishSearch(r.Context(), id); err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, igRunIDResponse{ID: id})
@@ -226,7 +234,7 @@ func (h *Handler) ListFBRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	runs, err := service.ListFBRuns(r.Context(), h.repo)
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := fbRunListResponse{Runs: make([]fbRunPayload, 0, len(runs))}
@@ -246,7 +254,7 @@ func (h *Handler) GetFBRun(w http.ResponseWriter, r *http.Request) {
 	}
 	detail, err := service.GetFBRun(r.Context(), h.repo, id)
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := fbRunDetailResponse{Run: fbRunFrom(detail.Run), Events: []fbRunEventPayload{}, ActiveOwners: []igActiveOwnerPayload{}}
@@ -278,7 +286,7 @@ func (h *Handler) GetFBHashtag(w http.ResponseWriter, r *http.Request) {
 	}
 	overview, err := service.GetFBHashtag(r.Context(), h.repo, r.PathValue("tag"), time.Now())
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := fbHashtagResponse{Hashtag: overview.Hashtag}
@@ -302,7 +310,7 @@ func (h *Handler) GetFBHashtagHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	history, err := service.GetFBHashtagHistory(r.Context(), h.repo, r.PathValue("tag"))
 	if err != nil {
-		writeIGError(w, err)
+		h.writeIGError(w, err)
 		return
 	}
 	res := fbHistoryResponse{Hashtag: history.Hashtag, Runs: make([]fbHistoryRunPayload, 0, len(history.Runs))}
@@ -321,7 +329,7 @@ func fbRunFrom(run service.FBRun) fbRunPayload {
 		StopReason: igOptional(string(run.StopReason)), ErrorMessage: igOptional(run.ErrorMessage), Step: igOptional(run.Step),
 		OwnersDone: run.OwnersDone, OwnersTotal: run.OwnersTotal,
 		ReelsFound: run.ReelsFound, ReelsRead: run.ReelsRead, SearchPages: run.SearchPages, RequestsSent: run.RequestsSent,
-		CurrentOwner: igOptional(run.CurrentOwner), Page: run.Page, Unlimited: run.Unlimited, StopRequested: run.StopRequested,
+		CurrentOwner: igOptional(run.CurrentOwner), Page: run.Page, StopRequested: run.StopRequested,
 		CreatedAt: igTime(run.CreatedAt), StartedAt: igOptionalTime(run.StartedAt), SearchedAt: igOptionalTime(run.SearchedAt),
 		ProgressAt: igOptionalTime(run.ProgressAt), FinishedAt: igOptionalTime(run.FinishedAt),
 	}
@@ -332,10 +340,7 @@ func fbRunFrom(run service.FBRun) fbRunPayload {
 }
 
 func fbPermalink(videoID, stored string) string {
-	if stored != "" {
-		return stored
-	}
-	return "https://www.facebook.com/reel/" + videoID
+	return igdomain.FBReelPermalink(videoID, stored)
 }
 
 func fbTotalFrom(t service.FBHashtagTotal) *fbTotalPayload {

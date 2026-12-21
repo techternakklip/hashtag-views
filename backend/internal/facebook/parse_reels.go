@@ -1,6 +1,10 @@
 package facebook
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"meta-hashtag-views/internal/igdomain"
+)
 
 type shortsPayload struct {
 	Edges []struct {
@@ -120,7 +124,7 @@ func reelsFrom(endpoint Endpoint, s *shortsPayload, lang string) (ReelsPage, err
 			continue
 		}
 		n := e.ProfileReelNode.Node
-		if n.Video == nil || n.Video.ID == "" || n.CreationTime == 0 {
+		if n.Video == nil || !igdomain.ValidFBVideoID(n.Video.ID) || n.CreationTime == 0 {
 			return ReelsPage{}, unrecognized(endpoint)
 		}
 		reel := Reel{VideoID: n.Video.ID, CreatedAt: n.CreationTime, Label: n.label()}

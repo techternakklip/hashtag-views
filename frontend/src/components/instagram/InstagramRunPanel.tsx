@@ -180,7 +180,7 @@ export function InstagramRunPanel({
           #{run.hashtag} segera dimulai
         </p>
         <p className="text-xs text-zinc-600">
-          Run dimulai dalam beberapa detik dan bisa berjalan bersamaan dengan run lain.
+          Paling banyak 3 run berjalan bersamaan; run ini dimulai begitu ada giliran.
         </p>
         {stopFailed}
         <StopButton run={run} stopStatus={stopStatus} onStop={onStop} />

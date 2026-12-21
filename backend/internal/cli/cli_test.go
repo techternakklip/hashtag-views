@@ -2,92 +2,27 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"net"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"meta-hashtag-views/internal/domain"
-	"meta-hashtag-views/internal/store"
 )
 
-func seedArchivedFacebook(t *testing.T, dbPath string) {
-	t.Helper()
-	db, err := store.OpenSQLite(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	repo := store.NewRepository(db)
-	ctx := context.Background()
-	run, err := repo.CreateRun(ctx, domain.RunOptions{
-		Hashtag: "gta", Platforms: []domain.Platform{domain.PlatformFacebook}, Limit: 10, Mode: domain.ModeMock,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	views := int64(1400)
-	if err := repo.SaveVideosAndSnapshots(ctx, run.ID, "gta", []domain.NormalizedVideo{{
-		Platform: domain.PlatformFacebook, VideoID: "fb_1", Hashtag: "gta",
-		Permalink: "https://www.facebook.com/reel/fb_1/", AuthorName: "gamer", Caption: "#gta",
-		MediaType: "reel", PublishedAt: "2026-11-18T10:00:00Z", ViewsCount: &views, ViewsSource: "videoPlayCount",
-	}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.FinalizeRun(ctx, run.ID, store.RunCompletionUpdate{
-		Status: domain.StatusCompleted, RawItemsCount: 1, VideoItemsCount: 1, TotalViewsSnapshot: views,
-	}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestCLIFetchIsGoneAndReportAndExportReadArchivedData(t *testing.T) {
-	tmp := t.TempDir()
-	dbPath := filepath.Join(tmp, "cli.db")
-	exportDir := filepath.Join(tmp, "exports")
-	t.Setenv("DB_PATH", dbPath)
-	seedArchivedFacebook(t, dbPath)
-
-	var stdout, stderr bytes.Buffer
-
-	err := Run([]string{"fetch", "--hashtag", "#GTA", "--platforms", "fb", "--limit", "10", "--mock"}, &stdout, &stderr)
-	if err == nil || !strings.Contains(err.Error(), "subcommand tidak dikenal") {
-		t.Fatalf("fetch error = %v, want an unknown subcommand", err)
-	}
-	if stdout.Len() != 0 {
-		t.Fatalf("fetch printed %q, want nothing", stdout.String())
-	}
-	stderr.Reset()
-
-	stdout.Reset()
-	if err := Run([]string{"report", "--hashtag", "gta"}, &stdout, &stderr); err != nil {
-		t.Fatalf("report failed: %v", err)
-	}
-	if !strings.Contains(stdout.String(), "Top 10 Video berdasarkan Views:") {
-		t.Fatalf("expected top 10 table in report, got: %s", stdout.String())
-	}
-
-	stdout.Reset()
-	if err := Run([]string{"export", "--hashtag", "gta", "--format", "csv", "--out", exportDir}, &stdout, &stderr); err != nil {
-		t.Fatalf("export csv failed: %v", err)
-	}
-	csvFile := filepath.Join(exportDir, "hashtag-gta-views.csv")
-	info, err := os.Stat(csvFile)
-	if err != nil || info.Size() == 0 {
-		t.Fatalf("expected non-empty CSV file at %s, err=%v", csvFile, err)
-	}
-
-	if err := Run([]string{"export", "--hashtag", "gta", "--format", "xlsx", "--out", exportDir}, &stdout, &stderr); err != nil {
-		t.Fatalf("export xlsx failed: %v", err)
-	}
-	xlsx, err := os.ReadFile(filepath.Join(exportDir, "hashtag-gta-views.xlsx"))
-	if err != nil || !bytes.HasPrefix(xlsx, []byte("PK")) {
-		t.Fatalf("expected an xlsx (zip) file, err=%v", err)
-	}
-	if err := Run([]string{"export", "--hashtag", "gta", "--format", "pdf", "--out", exportDir}, &stdout, &stderr); err == nil {
-		t.Fatal("export pdf succeeded, want an invalid format error")
+func TestCLIFetchReportAndExportAreGone(t *testing.T) {
+	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "cli.db"))
+	for _, args := range [][]string{
+		{"fetch", "--hashtag", "#GTA", "--platforms", "fb", "--limit", "10", "--mock"},
+		{"report", "--hashtag", "gta"},
+		{"export", "--hashtag", "gta", "--format", "csv"},
+	} {
+		var stdout, stderr bytes.Buffer
+		err := Run(args, &stdout, &stderr)
+		if err == nil || !strings.Contains(err.Error(), "subcommand tidak dikenal") {
+			t.Errorf("%s: error = %v, want an unknown subcommand (use the dashboard export)", args[0], err)
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("%s printed %q, want nothing", args[0], stdout.String())
+		}
 	}
 }
 

@@ -65,7 +65,7 @@ func Run(ctx context.Context, p facebook.Provider, tag string, limits Limits) (R
 
 func RunWith(ctx context.Context, p facebook.Provider, tag string, limits Limits, opts Options) (Result, error) {
 	if !limits.valid() {
-		return Result{}, fmt.Errorf("fbengine: limits must not be negative, and search needs a page limit or an empty-page stop, got %+v", limits)
+		return Result{}, fmt.Errorf("%w, got %+v", ErrInvalidLimits, limits)
 	}
 	report := opts.Progress
 	if report == nil {
@@ -104,9 +104,6 @@ func RunWith(ctx context.Context, p facebook.Provider, tag string, limits Limits
 	}
 	groups := groupByOwner(result.Reels, known)
 	progress := Progress{Step: StepOwners, ReelsFound: len(result.Reels), SearchPages: searchPages, OwnersTotal: len(groups)}
-	if limits.MaxOwnersPerRun > 0 {
-		progress.OwnersTotal = min(progress.OwnersTotal, limits.MaxOwnersPerRun)
-	}
 	report(progress)
 
 	crawl := crawlOwners(ctx, p, groups, limits, &result, &progress, report, event)
@@ -115,8 +112,6 @@ func RunWith(ctx context.Context, p facebook.Provider, tag string, limits Limits
 		return stop(result, context.Cause(ctx))
 	case crawl.err != nil:
 		return stop(result, crawl.err)
-	case crawl.ownersLeft:
-		return stop(result, facebook.ErrLimitReached)
 	}
 	return result, nil
 }
@@ -132,8 +127,7 @@ type ownerUpdate struct {
 }
 
 type crawlOutcome struct {
-	err        error
-	ownersLeft bool
+	err error
 }
 
 func crawlOwners(ctx context.Context, p facebook.Provider, groups []ownerTargets, limits Limits, result *Result, progress *Progress, report func(Progress), event func(OwnerEvent)) crawlOutcome {
@@ -207,11 +201,7 @@ func crawlOwners(ctx context.Context, p facebook.Provider, groups []ownerTargets
 
 	next := 0
 	for {
-		for next < len(groups) && running < workers && workersCtx.Err() == nil && !outcome.ownersLeft {
-			if !within(next, limits.MaxOwnersPerRun) {
-				outcome.ownersLeft = true
-				break
-			}
+		for next < len(groups) && running < workers && workersCtx.Err() == nil {
 			start(groups[next])
 			next++
 		}
@@ -251,13 +241,11 @@ func stopReasonFor(err error) (igdomain.StopReason, bool) {
 		return blocked.Reason, true
 	}
 	switch {
-	case errors.Is(err, facebook.ErrLimitReached):
-		return igdomain.StopLimitReached, true
 	case errors.Is(err, facebook.ErrUnreachable):
 		return igdomain.StopUnreachable, true
 	case errors.Is(err, facebook.ErrServerError):
 		return igdomain.StopServerError, true
-	case errors.Is(err, facebook.ErrStopRequested):
+	case errors.Is(err, facebook.ErrStopRequested), errors.Is(err, context.Canceled):
 		return igdomain.StopCancelled, true
 	default:
 		return "", false

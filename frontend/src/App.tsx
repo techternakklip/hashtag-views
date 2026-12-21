@@ -9,10 +9,16 @@ import { useHashtagTracker } from './hooks/useHashtagTracker';
 import { useInstagramRun } from './hooks/useInstagramRun';
 import type { EnginePlatform } from './types';
 import { isEnginePlatform } from './utils/engine';
+import { formatPlatformLabel } from './utils/format';
+
+function engineStarting(engine: { status: string; starting: boolean }) {
+  return engine.status === 'starting' || engine.starting;
+}
 
 export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('simple');
-  const [engineRevision, setEngineRevision] = useState(0);
+  const [engineRevisions, setEngineRevisions] = useState<Record<string, number>>({});
+  const [engineRunKeys, setEngineRunKeys] = useState<Record<string, string>>({});
 
   const {
     enabledPlatforms,
@@ -38,31 +44,40 @@ export function App() {
   const showEngine = isEnginePlatform(displayedPlatform);
   const enginePlatform: EnginePlatform = displayedPlatform === 'facebook' ? 'facebook' : 'instagram';
   const engineReady = showEngine && activePlatform === displayedPlatform && !isBootstrapping;
-  const bumpEngineRevision = () => setEngineRevision((revision) => revision + 1);
-  const instagramEngine = useInstagramRun(engineReady && enginePlatform === 'instagram', bumpEngineRevision, 'instagram');
-  const facebookEngine = useInstagramRun(engineReady && enginePlatform === 'facebook', bumpEngineRevision, 'facebook');
+  const runFinished = (platform: EnginePlatform) => (hashtag: string) => {
+    const key = `${platform}:${hashtag}`;
+    setEngineRevisions((revisions) => ({ ...revisions, [key]: (revisions[key] ?? 0) + 1 }));
+    void refreshEngineTags(platform);
+  };
+  const instagramEngine = useInstagramRun(engineReady && enginePlatform === 'instagram', runFinished('instagram'), 'instagram');
+  const facebookEngine = useInstagramRun(engineReady && enginePlatform === 'facebook', runFinished('facebook'), 'facebook');
   const engine = enginePlatform === 'facebook' ? facebookEngine : instagramEngine;
   const engineRunId = engine.detail?.run.id;
   const engineRunTag = engine.detail?.run.hashtag;
-  const engineHistoryKey = selectedTag === engineRunTag
-    ? `${engineRevision}:${engineRunId}:${engine.status}`
-    : String(engineRevision);
-
-  useLayoutEffect(() => {
-    if (engineReady && engineRunId && engineRunTag) selectTag(engineRunTag);
-  }, [engineReady, engineRunId, engineRunTag, selectTag]);
+  const engineRunStatus = engine.detail?.run.status;
+  const engineRunActive = engine.status === 'queued' || engine.status === 'running';
+  const selectedKey = selectedTag ? `${enginePlatform}:${selectedTag}` : '';
+  const engineRevision = (selectedKey && engineRevisions[selectedKey]) || 0;
+  const engineHistoryKey = `${engineRevision}:${(selectedKey && engineRunKeys[selectedKey]) || ''}`;
 
   useEffect(() => {
-    if (engineReady && engineRunId !== undefined) void refreshEngineTags(enginePlatform);
-  }, [engineReady, enginePlatform, engineRunId, engineRevision, refreshEngineTags]);
+    if (!engineRunTag || engineRunId === undefined || !engineRunStatus) return;
+    const tagKey = `${enginePlatform}:${engineRunTag}`;
+    const key = `${engineRunId}:${engineRunStatus}`;
+    setEngineRunKeys((keys) => (keys[tagKey] === key ? keys : { ...keys, [tagKey]: key }));
+  }, [enginePlatform, engineRunTag, engineRunId, engineRunStatus]);
+
+  useLayoutEffect(() => {
+    if (engineReady && engineRunActive && engineRunId && engineRunTag) selectTag(engineRunTag);
+  }, [engineReady, engineRunActive, engineRunId, engineRunTag, selectTag]);
 
   const startEngine = (tag: string) => {
-    if ((engine.status === 'queued' || engine.status === 'running') &&
-        engineRunTag === tag.toLowerCase()) {
+    if (engineRunActive && engineRunTag === tag.toLowerCase()) {
       selectTag(engineRunTag);
       return;
     }
-    void engine.start(tag);
+    const platform = enginePlatform;
+    void engine.start(tag).then(() => refreshEngineTags(platform));
   };
 
   const pickTag = (tag: string) => {
@@ -126,7 +141,7 @@ export function App() {
             viewMode={shownViewMode}
             showViewMode={!isEnginePlatform(activePlatform)}
             isSubmitting={isEnginePlatform(activePlatform)
-              ? (activePlatform === 'facebook' ? facebookEngine : instagramEngine).status === 'starting'
+              ? engineStarting(activePlatform === 'facebook' ? facebookEngine : instagramEngine)
               : isSubmitting}
             selectedTag={selectedTag}
             trackedTags={trackedTags}
@@ -139,6 +154,23 @@ export function App() {
             onStartEngine={startEngine}
             onFetchTikTok={fetchTikTok}
           />
+
+        {showEngine && engine.startError && (
+          <div role="alert" className="animate-panel-in glass-alert-error flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-rose-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{engine.startError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={engine.clearStartError}
+              aria-label={`Tutup pesan ${formatPlatformLabel(enginePlatform)}`}
+              className="rounded p-0.5 opacity-60 transition-opacity hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="animate-panel-in glass-alert-error flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs text-rose-800">

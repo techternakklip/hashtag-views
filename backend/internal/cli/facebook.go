@@ -40,14 +40,8 @@ func startFBRunner(ctx context.Context, cfg config.Config, repo *store.Repositor
 			logger.Warn("Facebook sent a newer session, but it could not be saved; the next start uses the older one", "error", err)
 		}
 	})
-	newProvider := func(unlimited bool) service.FBRunProvider {
-		if unlimited {
-			return client.NewUnlimitedRun()
-		}
-		return client.NewRun()
-	}
+	newProvider := func() service.FBRunProvider { return client.NewRun() }
 	runner := service.NewFBRunner(repo, newProvider, fb.Limits)
-	runs.Unlimited = fb.Unlimited
 	runs.Wake = runner.Wake
 	runs.Stop = runner.Stop
 	runs.FinishSearch = runner.FinishSearch
@@ -57,6 +51,6 @@ func startFBRunner(ctx context.Context, cfg config.Config, repo *store.Repositor
 		defer close(done)
 		runner.Loop(ctx)
 	}()
-	logger.Info("facebook runner started", "unlimited", fb.Unlimited, "concurrency", fb.Web.Concurrency)
+	logger.Info("facebook runner started", "concurrency", fb.Web.Concurrency)
 	return runs, done, nil
 }

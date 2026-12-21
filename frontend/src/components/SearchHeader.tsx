@@ -44,6 +44,7 @@ function betaLabel(platform: 'instagram' | 'facebook', name: string) {
     </>
   );
 }
+const ENGINE_HASHTAG = /^[\p{L}\p{M}\p{N}_]{1,100}$/u;
 
 const PLATFORM_OPTIONS: SegmentOption<Platform>[] = [
   { value: 'instagram', label: betaLabel('instagram', 'Instagram') },
@@ -158,6 +159,10 @@ export function SearchHeader({
     }
 
     if (isEnginePlatform(activePlatform)) {
+      if (!ENGINE_HASHTAG.test(cleaned)) {
+        setLocalError(`Hashtag ${formatPlatformLabel(activePlatform)} hanya boleh berisi huruf, angka, dan _ (maksimal 100 karakter).`);
+        return;
+      }
       onStartEngine(cleaned);
       return;
     }

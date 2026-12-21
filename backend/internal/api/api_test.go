@@ -68,7 +68,7 @@ func TestAPIFacebookScreensReadTheEngineTablesAndApifyIsGone(t *testing.T) {
 
 	ctx := context.Background()
 	views := func(n int64) *int64 { return &n }
-	runID, _, err := repo.FBCreateRun(ctx, "gta", true, 1000)
+	runID, _, err := repo.FBCreateRun(ctx, "gta", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

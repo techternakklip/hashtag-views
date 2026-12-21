@@ -24,7 +24,7 @@ const readyFacebookConfig = `{
   "reels_section": {"doc_id": "221", "friendly_name": "Section", "section_suffix": "168684841768375", "variables": {"userID": "{{owner_id}}", "sectionToken": "{{section_token}}"}},
   "reels_next": {"doc_id": "222", "friendly_name": "ReelsNext", "variables": {"id": "{{collection_id}}", "cursor": "{{cursor}}"}},
   "pacing": {"retry_after_seconds": 30, "timeout_seconds": 60, "concurrency": 2},
-  "limits": {"unlimited": true, "max_search_pages": 5, "max_owners_per_run": 40, "max_profile_pages": 10, "max_requests_per_run": 200, "max_requests_per_day": 400, "stop_search_after_empty_pages": 10, "stop_profile_after_empty_pages": 25}
+  "limits": {"stop_search_after_empty_pages": 10, "stop_profile_after_empty_pages": 25}
 }`
 
 const fbCookie = "datr=aaa; sb=bbb; c_user=61500000000001; xs=12%3Aabc%3A2; fr=ccc"
@@ -50,32 +50,27 @@ func TestLoadFacebookReadsTheFileAndTheCookie(t *testing.T) {
 		web.ReelsSection.DocID != "221" || web.SectionSuffix != "168684841768375" || web.ReelsNext.DocID != "222" || web.CountLabelLanguage != "en" {
 		t.Errorf("web config = %+v", web)
 	}
-	if web.RetryAfter != 30*time.Second || web.Timeout != 60*time.Second || web.MaxRequestsPerRun != 200 || web.MaxRequestsPerDay != 400 {
-		t.Errorf("pacing and caps = %v %v %d %d", web.RetryAfter, web.Timeout, web.MaxRequestsPerRun, web.MaxRequestsPerDay)
+	if web.RetryAfter != 30*time.Second || web.Timeout != 60*time.Second {
+		t.Errorf("pacing = %v %v", web.RetryAfter, web.Timeout)
 	}
 	if web.Concurrency != 2 || cfg.Limits.OwnerWorkers != 2 {
 		t.Errorf("concurrency = %d, owner workers = %d; want 2 and 2", web.Concurrency, cfg.Limits.OwnerWorkers)
 	}
-	if cfg.Limits.MaxSearchPages != 5 || cfg.Limits.MaxOwnersPerRun != 40 || cfg.Limits.MaxProfilePages != 10 ||
-		cfg.Limits.StopSearchAfterEmptyPages != 10 || cfg.Limits.StopProfileAfterEmptyPages != 25 || !cfg.Unlimited {
-		t.Errorf("limits = %+v unlimited %v", cfg.Limits, cfg.Unlimited)
+	if cfg.Limits.StopSearchAfterEmptyPages != 10 || cfg.Limits.StopProfileAfterEmptyPages != 25 {
+		t.Errorf("limits = %+v", cfg.Limits)
 	}
 	if !cfg.Cookie.Set() || cfg.Cookie.UserID() != "61500000000001" {
 		t.Errorf("cookie user = %q", cfg.Cookie.UserID())
 	}
 }
 
-func TestTheCheckedInFacebookConfigLoadsAndIsUnlimitedLikeInstagram(t *testing.T) {
+func TestTheCheckedInFacebookConfigLoadsLikeInstagram(t *testing.T) {
 	cfg, err := LoadFacebook("../../../config/facebook.json", envOf(fbSession))
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if !cfg.Unlimited {
-		t.Error("unlimited = false, want true like config/instagram.json")
-	}
-	if u := cfg.Limits.Unlimited(); u.StopSearchAfterEmptyPages != 10 || u.StopProfileAfterEmptyPages != 25 || u.MaxSearchPages != 0 || u.MaxProfilePages != 0 ||
-		u.OwnerWorkers != 3 {
-		t.Errorf("unlimited limits = %+v, want only the 10 and 25 empty-page stops, and 3 workers like Instagram", u)
+	if l := cfg.Limits; l.StopSearchAfterEmptyPages != 10 || l.StopProfileAfterEmptyPages != 25 || l.OwnerWorkers != 3 {
+		t.Errorf("limits = %+v, want the 10 and 25 empty-page stops, and 3 workers like Instagram", l)
 	}
 	if cfg.Web.Concurrency != 3 {
 		t.Errorf("concurrency = %d, want 3 like config/instagram.json", cfg.Web.Concurrency)
@@ -103,14 +98,15 @@ func TestLoadFacebookNeedsTheCookie(t *testing.T) {
 
 func TestLoadFacebookEnvOverridesTheFile(t *testing.T) {
 	path := writeFacebookConfig(t, readyFacebookConfig)
-	cfg, err := LoadFacebook(path, envOf(map[string]string{"FB_SESSION_COOKIE": fbCookie, "FB_UNLIMITED": "false", "FB_MAX_REQUESTS_PER_DAY": "50", "FB_CONCURRENCY": "1"}))
+	cfg, err := LoadFacebook(path, envOf(map[string]string{"FB_SESSION_COOKIE": fbCookie, "FB_CONCURRENCY": "1"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Unlimited || cfg.Web.MaxRequestsPerDay != 50 || cfg.Web.Concurrency != 1 || cfg.Limits.OwnerWorkers != 1 {
-		t.Errorf("unlimited %v, per day %d, concurrency %d/%d; want false, 50, 1/1", cfg.Unlimited, cfg.Web.MaxRequestsPerDay, cfg.Web.Concurrency, cfg.Limits.OwnerWorkers)
+	if cfg.Web.Concurrency != 1 || cfg.Limits.OwnerWorkers != 1 {
+		t.Errorf("concurrency %d/%d; want 1/1", cfg.Web.Concurrency, cfg.Limits.OwnerWorkers)
 	}
-	for name, env := range map[string]string{"FB_UNLIMITED": "maybe", "FB_MAX_REQUESTS_PER_DAY": "0", "FB_CONCURRENCY": "6"} {
+	for name, env := range map[string]string{"FB_CONCURRENCY": "6", "FB_CONCURRENCY ": "0"} {
+		name = strings.TrimSpace(name)
 		if _, err := LoadFacebook(path, envOf(map[string]string{"FB_SESSION_COOKIE": fbCookie, name: env})); err == nil {
 			t.Errorf("%s=%s: loaded, want an error", name, env)
 		}
@@ -127,7 +123,7 @@ func TestLoadFacebookListsEveryProblemOfTheFile(t *testing.T) {
 		`"id": "{{collection_id}}"`, `"id": "1"`,
 		`"form": {"__a": "1"}`, `"form": {"__a": "1", "fb_dtsg": "x", "doc_id": "1"}`,
 		`"headers": {"X-ASBD-ID": "359341"}`, `"headers": {"Cookie": "x"}`,
-		`"max_owners_per_run": 40`, `"max_owners_per_run": 0`,
+		`"stop_profile_after_empty_pages": 25`, `"stop_profile_after_empty_pages": 0`,
 		`"concurrency": 2`, `"concurrency": 9`,
 	).Replace(readyFacebookConfig)
 	_, err := LoadFacebook(writeFacebookConfig(t, broken), envOf(fbSession))
@@ -136,9 +132,21 @@ func TestLoadFacebookListsEveryProblemOfTheFile(t *testing.T) {
 	}
 	for _, want := range []string{"base_url", "count_label_language", "search.variables must contain {{tag}}", "search.next_page.variables must contain {{cursor}}",
 		"section_suffix", "reels_next.variables must contain {{collection_id}}", "form must not contain fb_dtsg", "form must not contain doc_id",
-		"headers must not contain Cookie", "every limit must be at least 1", "concurrency must be from 1 to 5"} {
+		"headers must not contain Cookie", "stop_profile_after_empty_pages must be at least 1", "concurrency must be from 1 to 5"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q:\n%v", want, err)
+		}
+	}
+}
+
+func TestTheRemovedFacebookCapsAreRefusedInTheFile(t *testing.T) {
+	for _, field := range []string{"unlimited", "max_search_pages", "max_owners_per_run", "max_profile_pages", "max_requests_per_run", "max_requests_per_day"} {
+		capped := strings.Replace(readyFacebookConfig, `"limits": {`, `"limits": {"`+field+`": 5, `, 1)
+
+		_, err := LoadFacebook(writeFacebookConfig(t, capped), envOf(fbSession))
+
+		if err == nil || !strings.Contains(err.Error(), field) {
+			t.Errorf("%s: error = %v, want the removed cap named", field, err)
 		}
 	}
 }

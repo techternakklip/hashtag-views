@@ -1,6 +1,7 @@
 package facebook
 
 import (
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"regexp"
@@ -56,8 +57,8 @@ func jazoest(fbDtsg string) string {
 }
 
 var (
-	dtsgPattern    = regexp.MustCompile(`(?:"DTSGInitialData",\[\],\{|"DTSGInitData",\[\],\{|"dtsg":\{)"token":"([^"]+)"`)
-	lsdPattern     = regexp.MustCompile(`"LSD",\[\],\{"token":"([^"]+)"`)
+	dtsgPattern    = regexp.MustCompile(`(?:"DTSGInitialData",\[\],\{|"DTSGInitData",\[\],\{|"dtsg":\{)"token":"((?:[^"\\]|\\.)+)"`)
+	lsdPattern     = regexp.MustCompile(`"LSD",\[\],\{"token":"((?:[^"\\]|\\.)+)"`)
 	userIDPattern  = regexp.MustCompile(`"USER_ID":"(\d+)"`)
 	revisionPatten = regexp.MustCompile(`"client_revision":(\d+)`)
 	hsiPattern     = regexp.MustCompile(`"hsi":"(\d+)"`)
@@ -81,9 +82,24 @@ func parsePageTokens(body []byte) (PageTokens, error) {
 		}
 		return string(m[1])
 	}
-	tokens, err := NewPageTokens(string(dtsg[1]), string(lsd[1]), string(user[1]), submatch(revisionPatten.FindSubmatch(body)), submatch(hsiPattern.FindSubmatch(body)))
+	fbDtsg, okDtsg := jsonString(dtsg[1])
+	lsdToken, okLsd := jsonString(lsd[1])
+	if !okDtsg || !okLsd {
+		return PageTokens{}, unrecognized(EndpointPage)
+	}
+	tokens, err := NewPageTokens(fbDtsg, lsdToken, string(user[1]), submatch(revisionPatten.FindSubmatch(body)), submatch(hsiPattern.FindSubmatch(body)))
 	if err != nil {
 		return PageTokens{}, unrecognized(EndpointPage)
 	}
 	return tokens, nil
+}
+
+func jsonString(raw []byte) (string, bool) {
+	quoted := make([]byte, 0, len(raw)+2)
+	quoted = append(append(append(quoted, '"'), raw...), '"')
+	var s string
+	if err := json.Unmarshal(quoted, &s); err != nil {
+		return "", false
+	}
+	return s, true
 }

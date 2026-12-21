@@ -21,8 +21,6 @@ const (
 	EndpointProfileReels Endpoint = "profile_reels"
 	EndpointPostDetail   Endpoint = "post_detail"
 	EndpointPage         Endpoint = "page"
-	EndpointLoginPage    Endpoint = "login_page"
-	EndpointLogin        Endpoint = "login"
 )
 
 const MediaTypeVideo = 2
@@ -74,7 +72,6 @@ type PostDetail struct {
 var (
 	ErrNotFound      = errors.New("instagram: media not found")
 	ErrPrivate       = errors.New("instagram: owner is private")
-	ErrLimitReached  = errors.New("instagram: request limit reached")
 	ErrUnreachable   = errors.New("instagram: unreachable")
 	ErrServerError   = errors.New("instagram: server error (HTTP 5xx)")
 	ErrStopRequested = errors.New("instagram: run stopped by a person")

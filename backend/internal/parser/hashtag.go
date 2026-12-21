@@ -25,7 +25,7 @@ func NormalizeHashtag(raw string) (string, error) {
 	}
 
 	for _, r := range cleaned {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
+		if unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r) || r == '_' {
 			continue
 		}
 		return "", fmt.Errorf("%w: %q", ErrInvalidHashtag, raw)

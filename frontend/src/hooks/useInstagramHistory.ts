@@ -13,7 +13,7 @@ export function useInstagramHistory(tag: string, reloadKey: string, platform: En
 
   useEffect(() => {
     const ac = new AbortController();
-    setStatus('loading');
+    setStatus((prev) => (prev === 'success' || prev === 'empty' ? prev : 'loading'));
     fetchEngineHistory(platform, tag, ac.signal)
       .then((history) => {
         if (ac.signal.aborted) return;

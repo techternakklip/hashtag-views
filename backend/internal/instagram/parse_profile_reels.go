@@ -1,6 +1,10 @@
 package instagram
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"meta-hashtag-views/internal/igdomain"
+)
 
 type profileReelsPayload struct {
 	Data *struct {
@@ -24,7 +28,7 @@ type profileReelPayload struct {
 	ClipsTabPinnedUserIDs []idPayload `json:"clips_tab_pinned_user_ids"`
 }
 
-func parseProfileReelsPage(body []byte) (ProfileReelsPage, error) {
+func parseProfileReelsPage(body []byte, userID string) (ProfileReelsPage, error) {
 	if blocked := failureIn(EndpointProfileReels, body); blocked != nil {
 		return ProfileReelsPage{}, blocked
 	}
@@ -46,15 +50,24 @@ func parseProfileReelsPage(body []byte) (ProfileReelsPage, error) {
 			return ProfileReelsPage{}, unrecognized(EndpointProfileReels)
 		}
 		pk, ok := media.PK.uint64()
-		if !ok || media.Code == "" {
+		if !ok || !igdomain.ValidShortcode(media.Code) {
 			return ProfileReelsPage{}, unrecognized(EndpointProfileReels)
 		}
 		page.Reels = append(page.Reels, ProfileReel{
 			Code:      media.Code,
 			PK:        pk,
 			PlayCount: media.PlayCount,
-			Pinned:    len(media.ClipsTabPinnedUserIDs) > 0,
+			Pinned:    pinnedBy(media.ClipsTabPinnedUserIDs, userID),
 		})
 	}
 	return page, nil
+}
+
+func pinnedBy(ids []idPayload, userID string) bool {
+	for _, id := range ids {
+		if string(id) == userID {
+			return true
+		}
+	}
+	return false
 }

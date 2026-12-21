@@ -23,7 +23,7 @@ func igViews(n int64) *int64 { return &n }
 
 func newIGRun(t *testing.T, repo *Repository, hashtag string, at int64) int64 {
 	t.Helper()
-	id, created, err := repo.IGCreateRun(context.Background(), hashtag, false, at)
+	id, created, err := repo.IGCreateRun(context.Background(), hashtag, at)
 	if err != nil || !created {
 		t.Fatalf("IGCreateRun = %d %v %v", id, created, err)
 	}
@@ -51,9 +51,9 @@ func insertIGSnapshots(t *testing.T, repo *Repository, s ...IGSnapshotRow) {
 	}
 }
 
-func igStatesByCode(t *testing.T, repo *Repository, at int64) map[string]IGReelState {
+func igStatesByCode(t *testing.T, repo *Repository, upToRun int64) map[string]IGReelState {
 	t.Helper()
-	states, err := repo.IGReelStates(context.Background(), "cars", at)
+	states, err := repo.IGReelStates(context.Background(), "cars", upToRun)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestIGAReelKeepsItsLastCountedViewsWhenALaterCheckFails(t *testing.T) {
 	insertIGSnapshots(t, repo, igSnapshot(first, "DgA", igViews(500), "counted", 100))
 	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", nil, "not_found", 200))
 
-	got := igStatesByCode(t, repo, 300)["DgA"]
+	got := igStatesByCode(t, repo, IGAllRuns)["DgA"]
 
 	if got.Latest.Status != "not_found" || got.CountedViews == nil || *got.CountedViews != 500 || got.CountedAt != 100 {
 		t.Errorf("state = %+v, want latest not_found with 500 counted at 100", got)
@@ -82,18 +82,36 @@ func TestIGAReelKeepsItsLastCountedViewsWhenALaterCheckFails(t *testing.T) {
 	}
 }
 
-func TestIGTheStateAtATimeIgnoresLaterSnapshots(t *testing.T) {
+func TestIGTheStateAsOfARunIgnoresLaterRunsEvenInTheSameSecond(t *testing.T) {
 	repo, _ := openIGRepo(t)
 	first := newIGRun(t, repo, "cars", 100)
 	finishIGRun(t, repo, first, 100)
-	second := newIGRun(t, repo, "cars", 200)
+	second := newIGRun(t, repo, "cars", 100)
 	insertIGSnapshots(t, repo, igSnapshot(first, "DgA", igViews(500), "counted", 100))
-	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", igViews(900), "counted", 200), igSnapshot(second, "DgB", igViews(10), "counted", 200))
+	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", igViews(900), "counted", 100), igSnapshot(second, "DgB", igViews(10), "counted", 100))
 
-	states := igStatesByCode(t, repo, 150)
+	states := igStatesByCode(t, repo, first)
 
 	if len(states) != 1 || *states["DgA"].CountedViews != 500 {
-		t.Errorf("states at 150 = %+v, want only DgA at 500", states)
+		t.Errorf("states as of the first run = %+v, want only DgA at 500", states)
+	}
+	if now := igStatesByCode(t, repo, IGAllRuns); len(now) != 2 || *now["DgA"].CountedViews != 900 {
+		t.Errorf("states now = %+v, want DgA at 900 and DgB", now)
+	}
+}
+
+func TestIGTheNewestStateFollowsTheRunOrderNotTheClock(t *testing.T) {
+	repo, _ := openIGRepo(t)
+	first := newIGRun(t, repo, "cars", 200)
+	finishIGRun(t, repo, first, 200)
+	second := newIGRun(t, repo, "cars", 150)
+	insertIGSnapshots(t, repo, igSnapshot(first, "DgA", igViews(500), "counted", 200))
+	insertIGSnapshots(t, repo, igSnapshot(second, "DgA", igViews(900), "counted", 150))
+
+	got := igStatesByCode(t, repo, IGAllRuns)["DgA"]
+
+	if got.Latest.RunID != second || *got.CountedViews != 900 || got.FirstRunID != first {
+		t.Errorf("state = %+v, want the second run's 900 as newest though its clock went back", got)
 	}
 }
 
@@ -102,7 +120,7 @@ func TestIGANeverCountedReelHasNoCountedViews(t *testing.T) {
 	run := newIGRun(t, repo, "cars", 100)
 	insertIGSnapshots(t, repo, igSnapshot(run, "DgA", nil, "limit_reached", 100))
 
-	got := igStatesByCode(t, repo, 100)["DgA"]
+	got := igStatesByCode(t, repo, IGAllRuns)["DgA"]
 
 	if got.CountedViews != nil || got.Latest.PK != 4042015890504787577 {
 		t.Errorf("state = %+v, want no counted views and the pk read back whole", got)
@@ -117,7 +135,7 @@ func TestIGOnlyAQueuedOrRunningRunIsActiveAndBlocksASecondOne(t *testing.T) {
 	if got, ok, err := repo.IGActiveRunFor(ctx, "cars"); err != nil || !ok || got != id {
 		t.Fatalf("active = %d %v %v, want %d", got, ok, err, id)
 	}
-	if _, created, err := repo.IGCreateRun(ctx, "cars", false, 150); err != nil || created {
+	if _, created, err := repo.IGCreateRun(ctx, "cars", 150); err != nil || created {
 		t.Fatalf("second IGCreateRun created = %v, err = %v; want refused", created, err)
 	}
 	finishIGRun(t, repo, id, 200)
@@ -190,13 +208,14 @@ func TestIGRequestCountSinceSkipsOlderRowsAndANoResponseRowHasNoStatus(t *testin
 func TestIGArchivedApifyInstagramRowsAreNotShownAndInstagramReadsTheNewTables(t *testing.T) {
 	repo, _ := openIGRepo(t)
 	ctx := context.Background()
-	old, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: "cars", Platforms: []domain.Platform{domain.PlatformFacebook}, Limit: 10, Mode: domain.ModeMock})
+	old, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: "cars", Platforms: []domain.Platform{domain.PlatformFacebook, domain.PlatformTikTok}, Limit: 10, Mode: domain.ModeMock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.SaveVideosAndSnapshots(ctx, old.ID, "cars", []domain.NormalizedVideo{
 		{Platform: domain.PlatformInstagram, VideoID: "apify_ig", Hashtag: "cars", Permalink: "https://www.instagram.com/reel/apify_ig/", ViewsCount: igViews(9999)},
 		{Platform: domain.PlatformFacebook, VideoID: "fb_1", Hashtag: "cars", Permalink: "https://www.facebook.com/reel/fb_1/", ViewsCount: igViews(500)},
+		{Platform: domain.PlatformTikTok, VideoID: "tt_1", Hashtag: "cars", Permalink: "https://www.tiktok.com/video/tt_1", ViewsCount: igViews(300)},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -205,12 +224,12 @@ func TestIGArchivedApifyInstagramRowsAreNotShownAndInstagramReadsTheNewTables(t 
 	finishIGRun(t, repo, run, 100)
 
 	all, err := repo.GetHashtagSummary(ctx, "cars")
-	if err != nil || all.GrandTotalViews != 500 || all.TotalVideos != 1 {
-		t.Errorf("all-platform summary = %+v, err %v; want only the Facebook video, not the archived Instagram one", all, err)
+	if err != nil || all.GrandTotalViews != 300 || all.TotalVideos != 1 {
+		t.Errorf("all-platform summary = %+v, err %v; want only the TikTok video, not the archived Instagram or Facebook ones", all, err)
 	}
 	videos, _ := repo.ListHashtagVideos(ctx, "cars", domain.VideoQueryOptions{})
-	if len(videos) != 1 || videos[0].VideoID != "fb_1" {
-		t.Errorf("all-platform videos = %+v, want fb_1 only", videos)
+	if len(videos) != 1 || videos[0].VideoID != "tt_1" {
+		t.Errorf("all-platform videos = %+v, want tt_1 only", videos)
 	}
 
 	ig, err := repo.GetHashtagSummaryByPlatform(ctx, "cars", domain.PlatformInstagram)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 )
 
 type FBSnapshotRow struct {
@@ -36,13 +37,29 @@ const fbSnapshotColumns = `run_id, hashtag, video_id, post_id, owner_id, owner_n
 	play_count, play_count_label, status, source, created_at`
 
 func (r *Repository) FBInsertSnapshots(ctx context.Context, snapshots []FBSnapshotRow) error {
-	return fbInsertSnapshots(ctx, r.db, snapshots)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin insert fb snapshots tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fbInsertSnapshots(ctx, tx, snapshots); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit fb snapshots: %w", err)
+	}
+	return nil
 }
 
-func fbInsertSnapshots(ctx context.Context, q igQuerier, snapshots []FBSnapshotRow) error {
+func fbInsertSnapshots(ctx context.Context, tx *sql.Tx, snapshots []FBSnapshotRow) error {
+	stmt, err := tx.PrepareContext(ctx,
+		`INSERT INTO fb_reel_snapshot (`+fbSnapshotColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("prepare fb snapshot insert: %w", err)
+	}
+	defer stmt.Close()
 	for _, s := range snapshots {
-		_, err := q.ExecContext(ctx,
-			`INSERT INTO fb_reel_snapshot (`+fbSnapshotColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)`,
+		_, err := stmt.ExecContext(ctx,
 			s.RunID, s.Hashtag, s.VideoID, s.PostID, s.OwnerID, s.OwnerName, s.Caption, s.PostedAt, s.Permalink,
 			nullableInt64(s.PlayCount), s.PlayCountLabel, s.Status, s.Source, s.CreatedAt)
 		if err != nil {
@@ -57,7 +74,7 @@ func (r *Repository) FBSnapshotsOfRun(ctx context.Context, runID int64) ([]FBSna
 }
 
 func (r *Repository) FBSnapshotsOfHashtag(ctx context.Context, hashtag string) ([]FBSnapshotRow, error) {
-	return r.queryFBSnapshots(ctx, `SELECT `+fbSnapshotColumns+` FROM fb_reel_snapshot WHERE hashtag = ? ORDER BY created_at, id`, hashtag)
+	return r.queryFBSnapshots(ctx, `SELECT `+fbSnapshotColumns+` FROM fb_reel_snapshot WHERE hashtag = ? ORDER BY run_id, id`, hashtag)
 }
 
 func (r *Repository) queryFBSnapshots(ctx context.Context, query string, args ...any) ([]FBSnapshotRow, error) {
@@ -81,22 +98,24 @@ func (r *Repository) queryFBSnapshots(ctx context.Context, query string, args ..
 	return out, rows.Err()
 }
 
-func (r *Repository) FBReelStates(ctx context.Context, hashtag string, at int64) ([]FBReelState, error) {
+const FBAllRuns int64 = math.MaxInt64
+
+func (r *Repository) FBReelStates(ctx context.Context, hashtag string, upToRun int64) ([]FBReelState, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		WITH s AS (
 			SELECT *, (status = 'counted' AND play_count IS NOT NULL) AS is_counted
-			FROM fb_reel_snapshot WHERE hashtag = ? AND created_at <= ?
+			FROM fb_reel_snapshot WHERE hashtag = ? AND run_id <= ?
 		), ranked AS (
 			SELECT s.*,
-				ROW_NUMBER() OVER (PARTITION BY video_id ORDER BY created_at DESC, id DESC) AS newest,
-				FIRST_VALUE(run_id) OVER (PARTITION BY video_id ORDER BY created_at, id) AS first_run_id,
+				ROW_NUMBER() OVER (PARTITION BY video_id ORDER BY run_id DESC, id DESC) AS newest,
+				FIRST_VALUE(run_id) OVER (PARTITION BY video_id ORDER BY run_id, id) AS first_run_id,
 				MIN(created_at) OVER (PARTITION BY video_id) AS first_seen_at,
 				FIRST_VALUE(CASE WHEN is_counted THEN play_count END)
-					OVER (PARTITION BY video_id ORDER BY is_counted DESC, created_at DESC, id DESC) AS counted_views,
+					OVER (PARTITION BY video_id ORDER BY is_counted DESC, run_id DESC, id DESC) AS counted_views,
 				FIRST_VALUE(CASE WHEN is_counted THEN play_count_label END)
-					OVER (PARTITION BY video_id ORDER BY is_counted DESC, created_at DESC, id DESC) AS counted_label,
+					OVER (PARTITION BY video_id ORDER BY is_counted DESC, run_id DESC, id DESC) AS counted_label,
 				FIRST_VALUE(CASE WHEN is_counted THEN created_at END)
-					OVER (PARTITION BY video_id ORDER BY is_counted DESC, created_at DESC, id DESC) AS counted_at
+					OVER (PARTITION BY video_id ORDER BY is_counted DESC, run_id DESC, id DESC) AS counted_at
 			FROM s
 		)
 		SELECT r.run_id, r.hashtag, r.video_id, r.post_id, r.owner_id, r.owner_name, r.caption, r.posted_at, r.permalink,
@@ -104,7 +123,7 @@ func (r *Repository) FBReelStates(ctx context.Context, hashtag string, at int64)
 			r.counted_views, r.counted_label, r.counted_at, r.first_run_id, r.first_seen_at
 		FROM ranked r
 		WHERE r.newest = 1
-		ORDER BY r.posted_at DESC, r.video_id`, hashtag, at)
+		ORDER BY r.posted_at DESC, r.video_id`, hashtag, upToRun)
 	if err != nil {
 		return nil, fmt.Errorf("fb reel states of %s: %w", hashtag, err)
 	}

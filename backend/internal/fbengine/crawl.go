@@ -22,6 +22,7 @@ func crawlReelsTab(ctx context.Context, p facebook.Provider, g ownerTargets, lim
 	var refreshed []Reel
 
 	collectionID, cursor := "", ""
+	cursors := map[string]bool{}
 	emptyPages := 0
 	for page := 1; ; page++ {
 		result, err := p.OwnerReels(ctx, g.owner.ID, collectionID, cursor)
@@ -66,13 +67,14 @@ func crawlReelsTab(ctx context.Context, p facebook.Provider, g ownerTargets, lim
 		case passedOldest || !result.HasNextPage || result.EndCursor == "" || collectionID == "":
 			markPending(pending, igdomain.ReelNotFound)
 			return refreshed, nil
-		case !within(page, limits.MaxProfilePages):
+		case emptyPages >= limits.StopProfileAfterEmptyPages:
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil
-		case limits.StopProfileAfterEmptyPages > 0 && emptyPages >= limits.StopProfileAfterEmptyPages:
+		case result.EndCursor == cursor || cursors[result.EndCursor]:
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil
 		}
+		cursors[cursor] = true
 		cursor = result.EndCursor
 	}
 }

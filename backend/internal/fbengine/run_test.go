@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 
 	"meta-hashtag-views/internal/facebook"
@@ -20,7 +22,7 @@ const (
 	now = int64(1_796_000_000)
 )
 
-var defaultLimits = fbengine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 40, MaxProfilePages: 10}
+var defaultLimits = fbengine.Limits{StopSearchAfterEmptyPages: 10, StopProfileAfterEmptyPages: 25}
 
 var (
 	alice = facebook.Owner{ID: "1001", Name: "Alice"}
@@ -47,6 +49,25 @@ type onTab struct {
 
 func reel(id string, created int64, label string) onTab { return onTab{id, created, label} }
 
+func vid(name string) string {
+	var b strings.Builder
+	b.WriteString("9")
+	for i := 0; i < len(name); i++ {
+		fmt.Fprintf(&b, "%03d", name[i])
+	}
+	return b.String()
+}
+
+func nameOf(videoID string) string {
+	digits := strings.TrimPrefix(videoID, "9")
+	var b strings.Builder
+	for i := 0; i+3 <= len(digits); i += 3 {
+		n, _ := strconv.Atoi(digits[i : i+3])
+		b.WriteByte(byte(n))
+	}
+	return b.String()
+}
+
 func searchBody(t *testing.T, endCursor string, items ...found) []byte {
 	t.Helper()
 	edges := make([]any, len(items))
@@ -54,9 +75,9 @@ func searchBody(t *testing.T, endCursor string, items ...found) []byte {
 		edges[i] = map[string]any{"rendering_strategy": map[string]any{"view_model": map[string]any{"story": map[string]any{
 			"post_id":        "p" + it.id,
 			"creation_time":  it.created,
-			"permalink_url":  "https://www.facebook.com/reel/" + it.id,
+			"permalink_url":  "https://www.facebook.com/reel/" + vid(it.id),
 			"actors":         []any{map[string]any{"id": it.owner.ID, "name": it.owner.Name}},
-			"attachments":    []any{map[string]any{"media": map[string]any{"__typename": "Video", "id": it.id}}},
+			"attachments":    []any{map[string]any{"media": map[string]any{"__typename": "Video", "id": vid(it.id)}}},
 			"comet_sections": map[string]any{"content": map[string]any{"story": map[string]any{"message": map[string]any{"text": it.caption}}}},
 		}}}}
 	}
@@ -74,7 +95,7 @@ func shorts(endCursor string, reels []onTab) map[string]any {
 		}
 		edges[i] = map[string]any{"profile_reel_node": map[string]any{"node": map[string]any{
 			"creation_time": r.created,
-			"video":         map[string]any{"id": r.id},
+			"video":         map[string]any{"id": vid(r.id)},
 			"attachments":   []any{map[string]any{"media": media}},
 		}}}
 	}
@@ -176,7 +197,7 @@ func assertReels(t *testing.T, reels []fbengine.Reel, wants map[string]want) {
 		if r.PlayCount != nil {
 			w.views = *r.PlayCount
 		}
-		got[r.VideoID] = w
+		got[nameOf(r.VideoID)] = w
 	}
 	if !reflect.DeepEqual(got, wants) {
 		t.Errorf("reels = %v, want %v", got, wants)
@@ -231,19 +252,6 @@ func TestTheTagMayBeGivenWithItsHash(t *testing.T) {
 	assertReels(t, result.Reels, map[string]want{"v1": counted(1000)})
 }
 
-func TestSearchStopsAtMaxSearchPages(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "s1", tagged("v1", alice, now))
-	w.search("s1", "s2", tagged("v2", alice, now))
-	w.tab(alice, 1, true, reel("v1", now, "1K"), reel("v2", now, "1K"))
-
-	w.run(fbengine.Limits{MaxSearchPages: 2}, fbengine.Options{})
-
-	if w.searchCalls() != 2 {
-		t.Errorf("search pages = %d, want 2", w.searchCalls())
-	}
-}
-
 func TestSearchStopsAfterPagesInARowWithNoNewReelEvenWhenFacebookHasMore(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "s1", tagged("v1", alice, now))
@@ -252,7 +260,7 @@ func TestSearchStopsAfterPagesInARowWithNoNewReelEvenWhenFacebookHasMore(t *test
 	w.search("s3", "s4")
 	w.tab(alice, 1, true, reel("v1", now, "1K"))
 
-	w.run(fbengine.Limits{StopSearchAfterEmptyPages: 3}, fbengine.Options{})
+	w.run(fbengine.Limits{StopSearchAfterEmptyPages: 3, StopProfileAfterEmptyPages: 25}, fbengine.Options{})
 
 	if w.searchCalls() != 4 {
 		t.Errorf("search pages = %d, want 4 (1 with a Reel, then 3 empty)", w.searchCalls())
@@ -267,12 +275,12 @@ func TestAPageWithANewReelResetsTheEmptyPageCount(t *testing.T) {
 	w.search("s3", "", tagged("v2", alice, now))
 	w.tab(alice, 1, true, reel("v1", now, "1K"), reel("v2", now, "1K"))
 
-	result := w.run(fbengine.Limits{StopSearchAfterEmptyPages: 2}, fbengine.Options{})
+	result := w.run(fbengine.Limits{StopSearchAfterEmptyPages: 2, StopProfileAfterEmptyPages: 25}, fbengine.Options{})
 
 	assertReels(t, result.Reels, map[string]want{"v1": counted(1000), "v2": counted(1000)})
 }
 
-func TestAnUnlimitedRunKeepsSearchingPastTheNormalPageLimitUntilSearchEnds(t *testing.T) {
+func TestSearchKeepsGoingWhileEveryPageHasANewReelUntilSearchEnds(t *testing.T) {
 	w := newWorld(t)
 	items := map[string]want{}
 	var reels []onTab
@@ -291,7 +299,7 @@ func TestAnUnlimitedRunKeepsSearchingPastTheNormalPageLimitUntilSearchEnds(t *te
 	}
 	w.tab(alice, 1, true, reels...)
 
-	result := w.run(fbengine.Limits{MaxSearchPages: 5, StopSearchAfterEmptyPages: 10}.Unlimited(), fbengine.Options{})
+	result := w.run(fbengine.Limits{StopSearchAfterEmptyPages: 10, StopProfileAfterEmptyPages: 25}, fbengine.Options{})
 
 	if w.searchCalls() != 8 {
 		t.Errorf("search pages = %d, want 8", w.searchCalls())
@@ -309,10 +317,10 @@ func TestASearchResponseTheParserDoesNotKnowStopsTheRunInsteadOfGivingZero(t *te
 }
 
 func TestLimitsThatCouldSearchForeverAreRefused(t *testing.T) {
-	_, err := fbengine.Run(context.Background(), newWorld(t).p, tag, fbengine.Limits{})
+	_, err := fbengine.Run(context.Background(), newWorld(t).p, tag, fbengine.Limits{StopProfileAfterEmptyPages: 25})
 
-	if err == nil {
-		t.Error("a run with no search page limit and no empty-page stop was accepted")
+	if !errors.Is(err, fbengine.ErrInvalidLimits) {
+		t.Errorf("err = %v, want a run with no empty-page stop for search refused", err)
 	}
 }
 
@@ -408,20 +416,7 @@ func TestAnOwnerWithNoReelsSectionLeavesItsReelsNotFound(t *testing.T) {
 	assertStop(t, result, "")
 }
 
-func TestMaxProfilePagesStopsTheCrawlAndTheRestIsLimitReachedWhileTheRunGoesOn(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "", tagged("v1", alice, now-10*day), tagged("v2", bob, now))
-	w.tab(alice, 1, false, reel("a", now-day, "1K"))
-	w.tab(alice, 2, false, reel("b", now-2*day, "1K"))
-	w.tab(bob, 1, true, reel("v2", now, "2K"))
-
-	result := w.run(fbengine.Limits{MaxSearchPages: 5, MaxProfilePages: 2}, fbengine.Options{})
-
-	assertReels(t, result.Reels, map[string]want{"v1": leftOut(igdomain.ReelLimitReached), "v2": counted(2000)})
-	assertStop(t, result, "")
-}
-
-func TestAnUnlimitedRunStopsAnOwnersReelsTabAfterPagesInARowWithoutATargetAndTheRestIsLimitReached(t *testing.T) {
+func TestAnOwnersReelsTabStopsAfterPagesInARowWithoutATargetAndTheRestIsLimitReached(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "", tagged("v1", alice, now-100*day))
 	for n := 1; n <= 4; n++ {
@@ -464,25 +459,13 @@ func TestOwnersWithMoreTargetsAreCrawledFirst(t *testing.T) {
 	}
 }
 
-func TestTheOwnerCapEndsTheRunAsLimitReached(t *testing.T) {
+func TestEveryOwnerIsCrawled(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "", tagged("v1", alice, now), tagged("v2", bob, now))
 	w.tab(alice, 1, true, reel("v1", now, "1K"))
 	w.tab(bob, 1, true, reel("v2", now, "2K"))
 
-	result := w.run(fbengine.Limits{MaxSearchPages: 5, MaxOwnersPerRun: 1}, fbengine.Options{})
-
-	assertStop(t, result, igdomain.StopLimitReached)
-	assertReels(t, result.Reels, map[string]want{"v1": counted(1000), "v2": leftOut(igdomain.ReelLimitReached)})
-}
-
-func TestAnUnlimitedRunHasNoOwnerCap(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "", tagged("v1", alice, now), tagged("v2", bob, now))
-	w.tab(alice, 1, true, reel("v1", now, "1K"))
-	w.tab(bob, 1, true, reel("v2", now, "2K"))
-
-	result := w.run(fbengine.Limits{MaxOwnersPerRun: 1, StopSearchAfterEmptyPages: 10}.Unlimited(), fbengine.Options{})
+	result := w.run(fbengine.Limits{StopSearchAfterEmptyPages: 10, StopProfileAfterEmptyPages: 25}, fbengine.Options{})
 
 	assertStop(t, result, "")
 	assertReels(t, result.Reels, map[string]want{"v1": counted(1000), "v2": counted(2000)})
@@ -490,7 +473,7 @@ func TestAnUnlimitedRunHasNoOwnerCap(t *testing.T) {
 
 func knownReel(id string, owner facebook.Owner) fbengine.Reel {
 	old := int64(1)
-	return fbengine.Reel{VideoID: id, Owner: owner, PlayCount: &old, Status: igdomain.ReelCounted}
+	return fbengine.Reel{VideoID: vid(id), Owner: owner, PlayCount: &old, Status: igdomain.ReelCounted}
 }
 
 func TestAKnownReelOnACrawledPageIsRefreshed(t *testing.T) {
@@ -556,7 +539,7 @@ func TestARoundedLabelIsKeptBesideItsNumberAndAMissingOneIsViewsHiddenNeverZero(
 	})
 	labels := map[string]string{}
 	for _, r := range result.Reels {
-		labels[r.VideoID] = r.Label
+		labels[nameOf(r.VideoID)] = r.Label
 	}
 	if !reflect.DeepEqual(labels, map[string]string{"v1": "1.2M", "v2": "", "v3": "lots"}) {
 		t.Errorf("labels = %v", labels)
@@ -583,17 +566,6 @@ func TestABlockStopsTheRunAndKeepsWhatWasGathered(t *testing.T) {
 			assertReels(t, result.Reels, map[string]want{"v1": counted(1000), "v2": leftOut(igdomain.ReelBlocked)})
 		})
 	}
-}
-
-func TestARequestCapFromTheProviderEndsTheRunAsLimitReached(t *testing.T) {
-	w := newWorld(t)
-	w.search("", "", tagged("v1", alice, now))
-	w.failTab(alice, fmt.Errorf("reels: %w", facebook.ErrLimitReached))
-
-	result := w.run(defaultLimits, fbengine.Options{})
-
-	assertStop(t, result, igdomain.StopLimitReached)
-	assertReels(t, result.Reels, map[string]want{"v1": leftOut(igdomain.ReelLimitReached)})
 }
 
 func TestFacebookUnreachableStopsTheRun(t *testing.T) {

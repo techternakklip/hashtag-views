@@ -14,17 +14,17 @@ export function useInstagramOverview(tag: string, reloadKey: number, platform: E
 
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: 'loading' });
+    setState((prev) => (prev.status === 'success' ? prev : { status: 'loading' }));
     fetchEngineHashtag(platform, tag, controller.signal)
       .then((overview) => {
         if (!controller.signal.aborted) setState({ status: 'success', overview });
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        setState({
+        setState((prev) => (prev.status === 'success' ? prev : {
           status: 'failure',
           message: err instanceof Error ? err.message : `Gagal memuat hasil ${formatPlatformLabel(platform)}.`,
-        });
+        }));
       });
     return () => controller.abort();
   }, [tag, reloadKey, retryTick, platform]);

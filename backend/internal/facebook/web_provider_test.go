@@ -23,13 +23,6 @@ const emptySearch = `{"data":{"serpResponse":{"results":{"edges":[],"page_info":
 type memLog struct {
 	mu      sync.Mutex
 	records []RequestRecord
-	before  int
-}
-
-func (l *memLog) CountSince(context.Context, time.Time) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.before + len(l.records), nil
 }
 
 func (l *memLog) Record(_ context.Context, r RequestRecord) error {
@@ -116,13 +109,11 @@ func testWebConfig(base string) WebConfig {
 		CountLabelLanguage: "en",
 		Search: GraphQLQuery{DocID: "111", FriendlyName: "SearchInitial", Variables: json.RawMessage(`{"args":{"text":"#{{tag}}","context":{"bsid":"{{bsid}}","tsid":"{{tsid}}"}},"cursor":null}`),
 			NextPage: &GraphQLQuery{DocID: "112", FriendlyName: "SearchNext", Variables: json.RawMessage(`{"args":{"text":"#{{tag}}","context":{"bsid":"{{bsid}}"}},"cursor":"{{cursor}}"}`)}},
-		ReelsSection:      GraphQLQuery{DocID: "221", FriendlyName: "Section", Variables: json.RawMessage(`{"userID":"{{owner_id}}","sectionToken":"{{section_token}}"}`)},
-		SectionSuffix:     "168684841768375",
-		ReelsNext:         GraphQLQuery{DocID: "222", FriendlyName: "ReelsNext", Variables: json.RawMessage(`{"id":"{{collection_id}}","cursor":"{{cursor}}","count":10}`)},
-		RetryAfter:        30 * time.Second,
-		Timeout:           5 * time.Second,
-		MaxRequestsPerRun: 100,
-		MaxRequestsPerDay: 1000,
+		ReelsSection:  GraphQLQuery{DocID: "221", FriendlyName: "Section", Variables: json.RawMessage(`{"userID":"{{owner_id}}","sectionToken":"{{section_token}}"}`)},
+		SectionSuffix: "168684841768375",
+		ReelsNext:     GraphQLQuery{DocID: "222", FriendlyName: "ReelsNext", Variables: json.RawMessage(`{"id":"{{collection_id}}","cursor":"{{cursor}}","count":10}`)},
+		RetryAfter:    30 * time.Second,
+		Timeout:       5 * time.Second,
 	}
 }
 
@@ -416,27 +407,6 @@ func TestANewerCookieFromFacebookIsKeptAndSaved(t *testing.T) {
 	last := h.fb.cookie[len(h.fb.cookie)-1]
 	if !strings.Contains(last, "fr=newer") || !strings.Contains(last, "xs=12%3Aabc%3A2") {
 		t.Errorf("last request cookie = %q, want the newer fr and the old xs kept", last)
-	}
-}
-
-func TestARequestCapFromTheProviderEndsTheRunAsLimitReached(t *testing.T) {
-	h := newHarness(t, map[string][]func(http.ResponseWriter, *http.Request){"SearchInitial": {body(emptySearch), body(emptySearch)}})
-	h.client.cfg.MaxRequestsPerRun = 2
-	p := h.client.NewRun()
-	if _, err := p.SearchVideos(context.Background(), "gta", ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.SearchVideos(context.Background(), "gta", ""); !errors.Is(err, ErrLimitReached) {
-		t.Errorf("err = %v, want the per-run cap", err)
-	}
-
-	h = newHarness(t, map[string][]func(http.ResponseWriter, *http.Request){"SearchInitial": {body(emptySearch)}})
-	h.log.before = 1000
-	if _, err := h.client.NewRun().SearchVideos(context.Background(), "gta", ""); !errors.Is(err, ErrLimitReached) {
-		t.Errorf("err = %v, want the daily cap", err)
-	}
-	if _, err := h.client.NewUnlimitedRun().SearchVideos(context.Background(), "gta", ""); err != nil {
-		t.Errorf("unlimited run: err = %v, want no cap", err)
 	}
 }
 
