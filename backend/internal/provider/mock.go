@@ -53,25 +53,6 @@ func (p *MockProvider) FetchVideos(ctx context.Context, opts domain.RunOptions) 
 		comments := views / 180
 		published := baseTime.Add(time.Duration(i*7) * time.Hour).Format(time.RFC3339)
 
-		if p.platform == domain.PlatformInstagram {
-			code := fmt.Sprintf("IG_%s_%02d", opts.Hashtag, i)
-			videos = append(videos, domain.NormalizedVideo{
-				Platform:      domain.PlatformInstagram,
-				VideoID:       code,
-				Hashtag:       opts.Hashtag,
-				Permalink:     fmt.Sprintf("https://www.instagram.com/reel/%s/", code),
-				AuthorName:    fmt.Sprintf("ig_creator_%02d", i),
-				Caption:       fmt.Sprintf("[DEMO] Highlight gameplay #%s clip #%d", opts.Hashtag, i),
-				MediaType:     "reel",
-				PublishedAt:   published,
-				ViewsCount:    &views,
-				ViewsSource:   "mock_videoPlayCount",
-				LikesCount:    &likes,
-				CommentsCount: &comments,
-			})
-			continue
-		}
-
 		fbID := fmt.Sprintf("FB_%s_%02d", opts.Hashtag, i)
 		var viewsPtr *int64 = &views
 		viewsSource := "mock_playCount"

@@ -1,10 +1,8 @@
-.PHONY: dev dev-backend dev-frontend build test vet fetch report export clean
+.PHONY: dev dev-backend dev-frontend build test vet fetch clean ig-probe ig-probe-check ig-probe-session ig-probe-detail
 
 HASHTAG ?= gta
-PLATFORMS ?= ig,fb
+PLATFORMS ?= fb
 LIMIT ?= 50
-FORMAT ?= csv
-OUT ?= ./exports
 MOCK_FLAG := $(if $(filter 1 true,$(MOCK)),--mock,)
 ENRICH_FLAG := $(if $(filter 1 true,$(ENRICH_FB)),--enrich-fb,)
 
@@ -24,7 +22,7 @@ build:
 
 test:
 	cd backend && go test -v -race ./...
-	cd frontend && npx tsc --noEmit && npm run build
+	cd frontend && npm test && npm run build
 
 vet:
 	cd backend && go vet ./...
@@ -32,11 +30,24 @@ vet:
 fetch:
 	cd backend && go run ./cmd/meta-views fetch --hashtag "$(HASHTAG)" --platforms "$(PLATFORMS)" --limit $(LIMIT) $(MOCK_FLAG) $(ENRICH_FLAG)
 
-report:
-	cd backend && go run ./cmd/meta-views report --hashtag "$(HASHTAG)"
-
-export:
-	cd backend && go run ./cmd/meta-views export --hashtag "$(HASHTAG)" --format "$(FORMAT)" --out "../$(OUT)"
-
 clean:
 	rm -rf bin backend/meta-views frontend/dist
+
+# Instagram, read by our own engine (session cookie of the dummy account). Search pages one at a time, then IG_CONCURRENCY owners at once.
+# Check the config and the cookie, print the requests a probe would send. Sends nothing.
+ig-probe-check:
+	cd backend && go run ./cmd/meta-views ig-probe -check $(if $(tag),-tag='$(tag)')
+
+# Two requests: read the page tokens with the session, then one search.
+ig-probe-session:
+	cd backend && go run ./cmd/meta-views ig-probe -session $(if $(tag),-tag='$(tag)') $(if $(filter 1 true,$(keep)),-keep)
+
+# One search-mode run against real Instagram, in the terminal. keep=1 (or keep=true) keeps the answers in data/probe-responses/.
+ig-probe:
+	@test -n "$(tag)" || (echo "usage: make ig-probe tag=starwarsindo" && exit 1)
+	cd backend && go run ./cmd/meta-views ig-probe -tag='$(tag)' $(if $(filter 1 true,$(keep)),-keep)
+
+# One post-detail request for one Reel (the engine does not use it).
+ig-probe-detail:
+	@test -n "$(code)" || (echo "usage: make ig-probe-detail code=DgYIAlyBaZ5" && exit 1)
+	cd backend && go run ./cmd/meta-views ig-probe -detail='$(code)' $(if $(filter 1 true,$(keep)),-keep)

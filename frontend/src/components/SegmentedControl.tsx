@@ -35,7 +35,7 @@ export function SegmentedControl<T extends string>({
       ? 'rounded-full bg-zinc-900/[0.05] border border-white/60 p-0.5 text-xs'
       : size === 'sm'
         ? 'glass-surface rounded-full p-1 text-xs'
-        : 'glass-surface rounded-full p-1 text-sm';
+        : 'glass-surface rounded-full p-1 text-xs sm:text-sm';
 
   const padPx = size === 'xs' ? 2 : 4;
   const pillCls =
@@ -48,7 +48,7 @@ export function SegmentedControl<T extends string>({
       ? 'rounded-full px-3 py-1'
       : size === 'sm'
         ? 'rounded-full px-3.5 py-1.5'
-        : 'rounded-full px-4 py-1.5';
+        : 'rounded-full px-1 py-1.5 sm:px-4';
 
   return (
     <div

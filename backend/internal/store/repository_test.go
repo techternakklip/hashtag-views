@@ -24,7 +24,7 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	run1, err := repo.CreateRun(ctx, domain.RunOptions{
 		Hashtag:   "gta",
-		Platforms: []domain.Platform{domain.PlatformInstagram, domain.PlatformFacebook},
+		Platforms: []domain.Platform{domain.PlatformFacebook},
 		Limit:     10,
 		Mode:      domain.ModeMock,
 	})
@@ -34,10 +34,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	batch1 := []domain.NormalizedVideo{
 		{
-			Platform:    domain.PlatformInstagram,
-			VideoID:     "ig_1",
+			Platform:    domain.PlatformFacebook,
+			VideoID:     "fb_10",
 			Hashtag:     "gta",
-			Permalink:   "https://www.instagram.com/reel/ig_1/",
+			Permalink:   "https://www.facebook.com/reel/fb_10/",
 			AuthorName:  "gamer1",
 			Caption:     "First GTA clip #gta",
 			MediaType:   "reel",
@@ -98,7 +98,7 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	run2, err := repo.CreateRun(ctx, domain.RunOptions{
 		Hashtag:   "gta",
-		Platforms: []domain.Platform{domain.PlatformInstagram, domain.PlatformFacebook},
+		Platforms: []domain.Platform{domain.PlatformFacebook},
 		Limit:     10,
 		Mode:      domain.ModeMock,
 	})
@@ -108,10 +108,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	batch2 := []domain.NormalizedVideo{
 		{
-			Platform:    domain.PlatformInstagram,
-			VideoID:     "ig_1",
+			Platform:    domain.PlatformFacebook,
+			VideoID:     "fb_10",
 			Hashtag:     "gta",
-			Permalink:   "https://www.instagram.com/reel/ig_1/",
+			Permalink:   "https://www.facebook.com/reel/fb_10/",
 			AuthorName:  "gamer1",
 			Caption:     "First GTA clip #gta",
 			MediaType:   "reel",
@@ -120,10 +120,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 			ViewsSource: "videoPlayCount",
 		},
 		{
-			Platform:    domain.PlatformInstagram,
-			VideoID:     "ig_2",
+			Platform:    domain.PlatformFacebook,
+			VideoID:     "fb_11",
 			Hashtag:     "gta",
-			Permalink:   "https://www.instagram.com/reel/ig_2/",
+			Permalink:   "https://www.facebook.com/reel/fb_11/",
 			AuthorName:  "gamer2",
 			Caption:     "Second GTA clip #gta",
 			MediaType:   "reel",
@@ -175,9 +175,9 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 		t.Fatalf("got DeltaVideos=%v, want 1", sum2.DeltaVideos)
 	}
 
-	igStats := sum2.Platforms[domain.PlatformInstagram]
-	if igStats.TotalViews != 2000 || igStats.TotalVideos != 2 {
-		t.Fatalf("unexpected IG breakdown: %+v", igStats)
+	fbStats := sum2.Platforms[domain.PlatformFacebook]
+	if fbStats.TotalViews != 2500 || fbStats.TotalVideos != 4 {
+		t.Fatalf("unexpected FB breakdown: %+v", fbStats)
 	}
 
 	fbVideos, err := repo.ListHashtagVideos(ctx, "gta", domain.VideoQueryOptions{
@@ -187,7 +187,7 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListHashtagVideos failed: %v", err)
 	}
-	if len(fbVideos) != 2 || fbVideos[0].VideoID != "fb_1" || fbVideos[1].ViewsCount != nil {
+	if len(fbVideos) != 4 || fbVideos[0].VideoID != "fb_10" || fbVideos[3].ViewsCount != nil {
 		t.Fatalf("unexpected FB videos ordering: %+v", fbVideos)
 	}
 
@@ -199,23 +199,15 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 		t.Fatalf("unexpected tracked hashtags: %+v", tracked)
 	}
 
-	igOnly, err := repo.GetHashtagSummaryByPlatform(ctx, "gta", domain.PlatformInstagram)
-	if err != nil {
-		t.Fatalf("GetHashtagSummaryByPlatform(ig) failed: %v", err)
-	}
-	if igOnly.GrandTotalViews != 2000 || igOnly.TotalVideos != 2 || igOnly.VideosMissingViews != 0 {
-		t.Fatalf("unexpected IG-only summary: %+v", igOnly)
-	}
-	if igOnly.DeltaViews == nil || *igOnly.DeltaViews != 1000 || igOnly.DeltaVideos == nil || *igOnly.DeltaVideos != 1 {
-		t.Fatalf("unexpected IG-only delta: views=%v videos=%v", igOnly.DeltaViews, igOnly.DeltaVideos)
-	}
-
 	fbOnly, err := repo.GetHashtagSummaryByPlatform(ctx, "gta", domain.PlatformFacebook)
 	if err != nil {
 		t.Fatalf("GetHashtagSummaryByPlatform(fb) failed: %v", err)
 	}
-	if fbOnly.GrandTotalViews != 500 || fbOnly.TotalVideos != 2 || fbOnly.VideosMissingViews != 1 {
+	if fbOnly.GrandTotalViews != 2500 || fbOnly.TotalVideos != 4 || fbOnly.VideosMissingViews != 1 {
 		t.Fatalf("unexpected FB-only summary: %+v", fbOnly)
+	}
+	if fbOnly.DeltaViews == nil || *fbOnly.DeltaViews != 1000 || fbOnly.DeltaVideos == nil || *fbOnly.DeltaVideos != 1 {
+		t.Fatalf("unexpected FB-only delta: views=%v videos=%v", fbOnly.DeltaViews, fbOnly.DeltaVideos)
 	}
 }
 

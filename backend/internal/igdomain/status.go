@@ -1,0 +1,62 @@
+package igdomain
+
+type ReelStatus string
+
+const (
+	ReelCounted      ReelStatus = "counted"
+	ReelViewsHidden  ReelStatus = "views_hidden"
+	ReelPrivate      ReelStatus = "private"
+	ReelNotFound     ReelStatus = "not_found"
+	ReelLimitReached ReelStatus = "limit_reached"
+	ReelBlocked      ReelStatus = "blocked"
+	ReelUnreachable  ReelStatus = "unreachable"
+	ReelCancelled    ReelStatus = "cancelled"
+)
+
+type StopReason string
+
+const (
+	StopLoginRequired        StopReason = "login_required"
+	StopCheckpoint           StopReason = "checkpoint"
+	StopRateLimited          StopReason = "rate_limited"
+	StopUnrecognizedResponse StopReason = "unrecognized_response"
+	StopUnreachable          StopReason = "unreachable"
+	StopCancelled            StopReason = "cancelled"
+)
+
+func (r StopReason) IsBlock() bool {
+	switch r {
+	case StopLoginRequired, StopCheckpoint, StopRateLimited, StopUnrecognizedResponse:
+		return true
+	default:
+		return false
+	}
+}
+
+func (r StopReason) UncheckedReelStatus() ReelStatus {
+	switch {
+	case r == StopCancelled:
+		return ReelCancelled
+	case r.IsBlock():
+		return ReelBlocked
+	default:
+		return ReelUnreachable
+	}
+}
+
+type RunStatus string
+
+const (
+	RunQueued    RunStatus = "queued"
+	RunRunning   RunStatus = "running"
+	RunSucceeded RunStatus = "succeeded"
+	RunStopped   RunStatus = "stopped"
+	RunFailed    RunStatus = "failed"
+)
+
+type SnapshotSource string
+
+const (
+	SourceSearch  SnapshotSource = "search"
+	SourceRefresh SnapshotSource = "refresh"
+)

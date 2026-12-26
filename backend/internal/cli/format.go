@@ -33,23 +33,6 @@ func printSummary(out io.Writer, s domain.HashtagSummary) {
 	fmt.Fprintf(out, "\nCatatan: %s\n", s.Disclaimer)
 }
 
-func printTopVideos(out io.Writer, videos []domain.VideoViewRow) {
-	if len(videos) == 0 {
-		return
-	}
-	fmt.Fprintln(out, "\nTop 10 Video berdasarkan Views:")
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "PLATFORM\tVIEWS\tSOURCE\tAUTHOR\tPERMALINK")
-	for _, v := range videos {
-		viewsStr := "N/A (hidden)"
-		if v.ViewsCount != nil {
-			viewsStr = FormatDots(*v.ViewsCount)
-		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", v.Platform, viewsStr, v.ViewsSource, v.AuthorName, v.Permalink)
-	}
-	_ = tw.Flush()
-}
-
 func FormatDots(n int64) string {
 	neg := n < 0
 	if neg {
@@ -83,7 +66,6 @@ func printUsage(out io.Writer) {
 
 Usage:
   meta-views serve  [--host 127.0.0.1] [--port 8080]
-  meta-views fetch  --hashtag <tag> [--platforms ig,fb] [--limit 50] [--mock] [--enrich-fb] [--ig-type reels]
-  meta-views report --hashtag <tag>
-  meta-views export --hashtag <tag> [--format csv|json] [--out ./exports]`)
+  meta-views fetch  --hashtag <tag> [--platforms fb] [--limit 50] [--mock] [--enrich-fb]
+  meta-views ig-probe -tag <tag> | -check [-tag <tag>] | -session [-tag <tag>] | -detail <code> [-keep]`)
 }

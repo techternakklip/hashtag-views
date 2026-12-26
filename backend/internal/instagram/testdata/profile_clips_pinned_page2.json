@@ -1,0 +1,102 @@
+{
+ "data": {
+  "fetch__XDTUserDict": {
+   "clips_connection": {
+    "edges": [
+     {
+      "node": {
+       "media": {
+        "pk": "4042015890504787577",
+        "id": "4042015890504787577_1945400178",
+        "code": "DgYIAlyBaZ5",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 4576,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 2,
+        "like_count": 530,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4041842866895896041",
+        "id": "4041842866895896041_1945400178",
+        "code": "DgXgqw_Rr3p",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 31322,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 5,
+        "like_count": 1142,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4041624654115579979",
+        "id": "4041624654115579979_1945400178",
+        "code": "DgWvDWgBShL",
+        "user": {
+         "pk": "1945400178",
+         "id": "1945400178",
+         "username": "adelheid_dagoat",
+         "is_private": false,
+         "__typename": "XDTUserDict"
+        },
+        "product_type": "clips",
+        "play_count": 37608,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 2,
+        "like_count": 1726,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "coauthor_producers": []
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     }
+    ],
+    "page_info": {
+     "end_cursor": "AQHTZXxX2Q8w7-KN9Lb8Ol-OJD0Y-bUTrzeBivBxtNBcVPBxnX6kauUXLqVpK9mndNvrGpQBgHkm75fZY9ITwgXkiw",
+     "has_next_page": true
+    }
+   }
+  }
+ },
+ "extensions": {
+  "server_metadata": {
+   "request_start_time_ms": 1796281807369,
+   "time_at_flush_ms": 1796281807688
+  },
+  "is_final": true
+ }
+}

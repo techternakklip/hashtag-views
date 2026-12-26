@@ -31,6 +31,13 @@ func NewRouter(h *Handler, opts RouterOptions) http.Handler {
 	mux.HandleFunc("POST /api/runs", h.CreateRun)
 	mux.HandleFunc("GET /api/runs/{id}", h.GetRun)
 	mux.HandleFunc("POST /api/tiktok/fetch", h.FetchTikTokHashtag)
+	mux.HandleFunc("POST /api/instagram/runs", h.StartIGRun)
+	mux.HandleFunc("GET /api/instagram/runs", h.ListIGRuns)
+	mux.HandleFunc("GET /api/instagram/runs/{id}", h.GetIGRun)
+	mux.HandleFunc("POST /api/instagram/runs/{id}/stop", h.StopIGRun)
+	mux.HandleFunc("POST /api/instagram/runs/{id}/finish-search", h.FinishIGSearch)
+	mux.HandleFunc("GET /api/instagram/hashtags/{tag}", h.GetIGHashtag)
+	mux.HandleFunc("GET /api/instagram/hashtags/{tag}/history", h.GetIGHashtagHistory)
 
 	if opts.FrontendDistDir != "" && hasIndexHTML(opts.FrontendDistDir) {
 		mux.Handle("/", spaFileHandler(opts.FrontendDistDir))

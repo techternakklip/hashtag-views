@@ -1,0 +1,301 @@
+{
+ "data": {
+  "fetch__XDTUserDict": {
+   "clips_connection": {
+    "edges": [
+     {
+      "node": {
+       "media": {
+        "pk": "4038591685913340090",
+        "id": "4038591685913340090_9785350534",
+        "code": "DgL9b2vtei6",
+        "media_overlay_info": null,
+        "carousel_media": null,
+        "boosted_status": null,
+        "boost_unavailable_identifier": null,
+        "boost_unavailable_reason": null,
+        "user": {
+         "pk": "9785350534",
+         "views_on_grid_status": "SHOW_VIEWS_ON_GRID",
+         "id": "9785350534",
+         "aigm_account_label_info": {
+          "attribution_label_text": null,
+          "is_auto_detected": false,
+          "is_enabled": false,
+          "is_manually_enabled": false
+         },
+         "username": "prince_flackoo",
+         "full_name": "FLACKO 🇯🇲🇺🇸",
+         "is_verified": false,
+         "is_embeds_disabled": false,
+         "is_private": false,
+         "is_unpublished": false,
+         "__typename": "XDTUserDict",
+         "friendship_status": {
+          "following": false,
+          "is_feed_favorite": false
+         },
+         "show_account_transparency_details": true
+        },
+        "product_type": "clips",
+        "play_count": 43387,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 444,
+        "like_count": 3422,
+        "audience": null,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "preview": null,
+        "original_height": 1280,
+        "original_width": 720,
+        "ai_interactive_embodiment_attachment_style_info": null,
+        "coauthor_producers": [],
+        "is_fb_only": null,
+        "is_internal_only": null,
+        "linked_media_playlist_data": null,
+        "can_viewer_reshare": true,
+        "ig_media_sharing_disabled": false,
+        "is_active_trial": false,
+        "is_in_profile_grid": false,
+        "is_short_drama": false,
+        "profile_grid_control_enabled": false,
+        "visibility": null,
+        "comments_disabled": null,
+        "feed_demotion_control": null,
+        "feed_recs_demotion_control": null,
+        "ai_label_info": {
+         "attribution_label_text": null,
+         "subtitle_text": "Likely made with AI"
+        },
+        "inventory_source": null,
+        "longform_clip_metadata": null
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4038272723614936285",
+        "id": "4038272723614936285_9785350534",
+        "code": "DgK06V9N6zd",
+        "media_overlay_info": null,
+        "carousel_media": null,
+        "boosted_status": null,
+        "boost_unavailable_identifier": null,
+        "boost_unavailable_reason": null,
+        "user": {
+         "pk": "9785350534",
+         "views_on_grid_status": "SHOW_VIEWS_ON_GRID",
+         "id": "9785350534",
+         "aigm_account_label_info": {
+          "attribution_label_text": null,
+          "is_auto_detected": false,
+          "is_enabled": false,
+          "is_manually_enabled": false
+         },
+         "username": "prince_flackoo",
+         "full_name": "FLACKO 🇯🇲🇺🇸",
+         "is_verified": false,
+         "is_embeds_disabled": false,
+         "is_private": false,
+         "is_unpublished": false,
+         "__typename": "XDTUserDict",
+         "friendship_status": {
+          "following": false,
+          "is_feed_favorite": false
+         },
+         "show_account_transparency_details": true
+        },
+        "product_type": "clips",
+        "play_count": 4029,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 15,
+        "like_count": 232,
+        "audience": null,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "preview": null,
+        "original_height": 1280,
+        "original_width": 720,
+        "ai_interactive_embodiment_attachment_style_info": null,
+        "coauthor_producers": [],
+        "is_fb_only": null,
+        "is_internal_only": null,
+        "linked_media_playlist_data": null,
+        "can_viewer_reshare": true,
+        "ig_media_sharing_disabled": false,
+        "is_active_trial": false,
+        "is_in_profile_grid": false,
+        "is_short_drama": false,
+        "profile_grid_control_enabled": false,
+        "visibility": null,
+        "comments_disabled": null,
+        "feed_demotion_control": null,
+        "feed_recs_demotion_control": null,
+        "ai_label_info": null,
+        "inventory_source": null,
+        "longform_clip_metadata": null
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4037827060239410400",
+        "id": "4037827060239410400_9785350534",
+        "code": "DgJPlFmB6Tg",
+        "media_overlay_info": null,
+        "carousel_media": null,
+        "boosted_status": null,
+        "boost_unavailable_identifier": null,
+        "boost_unavailable_reason": null,
+        "user": {
+         "pk": "9785350534",
+         "views_on_grid_status": "SHOW_VIEWS_ON_GRID",
+         "id": "9785350534",
+         "aigm_account_label_info": {
+          "attribution_label_text": null,
+          "is_auto_detected": false,
+          "is_enabled": false,
+          "is_manually_enabled": false
+         },
+         "username": "prince_flackoo",
+         "full_name": "FLACKO 🇯🇲🇺🇸",
+         "is_verified": false,
+         "is_embeds_disabled": false,
+         "is_private": false,
+         "is_unpublished": false,
+         "__typename": "XDTUserDict",
+         "friendship_status": {
+          "following": false,
+          "is_feed_favorite": false
+         },
+         "show_account_transparency_details": true
+        },
+        "product_type": "clips",
+        "play_count": 126019,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 161,
+        "like_count": 6559,
+        "audience": null,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "preview": null,
+        "original_height": 1280,
+        "original_width": 720,
+        "ai_interactive_embodiment_attachment_style_info": null,
+        "coauthor_producers": [],
+        "is_fb_only": null,
+        "is_internal_only": null,
+        "linked_media_playlist_data": null,
+        "can_viewer_reshare": true,
+        "ig_media_sharing_disabled": false,
+        "is_active_trial": false,
+        "is_in_profile_grid": false,
+        "is_short_drama": false,
+        "profile_grid_control_enabled": false,
+        "visibility": null,
+        "comments_disabled": null,
+        "feed_demotion_control": null,
+        "feed_recs_demotion_control": null,
+        "ai_label_info": null,
+        "inventory_source": null,
+        "longform_clip_metadata": null
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     },
+     {
+      "node": {
+       "media": {
+        "pk": "4037760238529305037",
+        "id": "4037760238529305037_9785350534",
+        "code": "DgJAYtBvFnN",
+        "media_overlay_info": null,
+        "carousel_media": null,
+        "boosted_status": null,
+        "boost_unavailable_identifier": null,
+        "boost_unavailable_reason": null,
+        "user": {
+         "pk": "9785350534",
+         "views_on_grid_status": "SHOW_VIEWS_ON_GRID",
+         "id": "9785350534",
+         "aigm_account_label_info": {
+          "attribution_label_text": null,
+          "is_auto_detected": false,
+          "is_enabled": false,
+          "is_manually_enabled": false
+         },
+         "username": "prince_flackoo",
+         "full_name": "FLACKO 🇯🇲🇺🇸",
+         "is_verified": false,
+         "is_embeds_disabled": false,
+         "is_private": false,
+         "is_unpublished": false,
+         "__typename": "XDTUserDict",
+         "friendship_status": {
+          "following": false,
+          "is_feed_favorite": false
+         },
+         "show_account_transparency_details": true
+        },
+        "product_type": "clips",
+        "play_count": 12078,
+        "view_count": null,
+        "like_and_view_counts_disabled": false,
+        "comment_count": 29,
+        "like_count": 754,
+        "audience": null,
+        "clips_tab_pinned_user_ids": [],
+        "media_type": 2,
+        "preview": null,
+        "original_height": 1280,
+        "original_width": 720,
+        "ai_interactive_embodiment_attachment_style_info": null,
+        "coauthor_producers": [],
+        "is_fb_only": null,
+        "is_internal_only": null,
+        "linked_media_playlist_data": null,
+        "can_viewer_reshare": true,
+        "ig_media_sharing_disabled": false,
+        "is_active_trial": false,
+        "is_in_profile_grid": false,
+        "is_short_drama": false,
+        "profile_grid_control_enabled": false,
+        "visibility": null,
+        "comments_disabled": null,
+        "feed_demotion_control": null,
+        "feed_recs_demotion_control": null,
+        "ai_label_info": null,
+        "inventory_source": null,
+        "longform_clip_metadata": null
+       },
+       "__typename": "XDTClipsItemDict"
+      },
+      "cursor": null
+     }
+    ],
+    "page_info": {
+     "end_cursor": "AQHTkIrsnMffVJwGe4b8lPDb-oQ6U_Ezy1_akOC6Zru1DQqA0mNoxwzFuJuLlSGORbjxTprG3wJOvXwfaJB_nzjWtA",
+     "has_next_page": true
+    }
+   },
+   "id": "9785350534"
+  }
+ },
+ "extensions": {
+  "server_metadata": {
+   "request_start_time_ms": 1796278669487,
+   "time_at_flush_ms": 1796278669686
+  },
+  "is_final": true
+ }
+}

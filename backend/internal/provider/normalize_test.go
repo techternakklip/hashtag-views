@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"testing"
 
@@ -15,54 +14,6 @@ type fakeRunner struct {
 
 func (f *fakeRunner) RunActorAndFetchDataset(_ context.Context, actorID string, input any) ([]map[string]any, error) {
 	return f.handler(actorID, input)
-}
-
-func TestNormalizeInstagramItems(t *testing.T) {
-	items := []map[string]any{
-		{
-			"id":             "1",
-			"shortCode":      "C_reel_1",
-			"type":           "Video",
-			"productType":    "clips",
-			"videoPlayCount": json.Number("125000"),
-			"videoViewCount": json.Number("98000"),
-			"likesCount":     json.Number("4200"),
-			"commentsCount":  json.Number("150"),
-			"ownerUsername":  "gta_pro",
-			"caption":        "Epic stunt #gta",
-			"url":            "https://www.instagram.com/reel/C_reel_1/",
-			"timestamp":      "2026-11-18T10:00:00Z",
-		},
-		{
-			"id":        "2",
-			"shortCode": "C_img_1",
-			"type":      "Image",
-			"caption":   "Screenshot #gta",
-			"url":       "https://www.instagram.com/p/C_img_1/",
-		},
-		{
-			"id":             "3",
-			"shortCode":      "C_reel_1",
-			"type":           "Video",
-			"videoPlayCount": 130000,
-			"url":            "https://www.instagram.com/reel/C_reel_1/",
-		},
-	}
-
-	res := NormalizeInstagramItems(items, "gta")
-	if res.RawItemsCount != 3 || res.SkippedNonVideo != 1 {
-		t.Fatalf("unexpected counts: raw=%d skipped=%d", res.RawItemsCount, res.SkippedNonVideo)
-	}
-	if len(res.Videos) != 1 {
-		t.Fatalf("expected 1 deduplicated video, got %d", len(res.Videos))
-	}
-	v := res.Videos[0]
-	if v.ViewsCount == nil || *v.ViewsCount != 130000 || v.ViewsSource != "videoPlayCount" {
-		t.Fatalf("unexpected views: %+v", v)
-	}
-	if v.MediaType != "reel" || v.AuthorName != "gta_pro" {
-		t.Fatalf("unexpected metadata: %+v", v)
-	}
 }
 
 func TestFacebookProviderWithOptionalEnrich(t *testing.T) {

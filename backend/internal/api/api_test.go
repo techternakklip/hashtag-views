@@ -49,7 +49,7 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 		t.Fatalf("health status = %d, want 200", resp.StatusCode)
 	}
 
-	reqBody := bytes.NewBufferString(`{"hashtag":"#GTA","platforms":["instagram","facebook"],"limit":10,"mode":"mock","enrichFb":false}`)
+	reqBody := bytes.NewBufferString(`{"hashtag":"#GTA","platforms":["facebook"],"limit":10,"mode":"mock","enrichFb":false}`)
 	postResp, err := http.Post(srv.URL+"/api/runs", "application/json", reqBody)
 	if err != nil {
 		t.Fatalf("POST /api/runs failed: %v", err)
@@ -90,11 +90,11 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 	if err := json.NewDecoder(sumResp.Body).Decode(&summary); err != nil {
 		t.Fatalf("decode summary: %v", err)
 	}
-	if summary.GrandTotalViews <= 0 || summary.TotalVideos != 12 || summary.VideosMissingViews != 1 {
+	if summary.GrandTotalViews <= 0 || summary.TotalVideos != 6 || summary.VideosMissingViews != 1 {
 		t.Fatalf("unexpected summary: %+v", summary)
 	}
 
-	vidResp, err := http.Get(srv.URL + "/api/hashtags/gta/videos?platform=instagram&sort=views_desc")
+	vidResp, err := http.Get(srv.URL + "/api/hashtags/gta/videos?platform=facebook&sort=views_desc")
 	if err != nil {
 		t.Fatalf("GET videos failed: %v", err)
 	}
@@ -107,7 +107,7 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 		t.Fatalf("decode videos: %v", err)
 	}
 	if vidBody.Count != 6 {
-		t.Fatalf("expected 6 IG videos, got %d", vidBody.Count)
+		t.Fatalf("expected 6 FB videos, got %d", vidBody.Count)
 	}
 
 	csvResp, err := http.Get(srv.URL + "/api/hashtags/gta/export?format=csv")
@@ -124,8 +124,8 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse exported csv: %v", err)
 	}
-	if len(rows) != 13 {
-		t.Fatalf("expected 13 CSV rows (header + 12 videos), got %d", len(rows))
+	if len(rows) != 7 {
+		t.Fatalf("expected 7 CSV rows (header + 6 videos), got %d", len(rows))
 	}
 
 	if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("X-Frame-Options") != "DENY" {

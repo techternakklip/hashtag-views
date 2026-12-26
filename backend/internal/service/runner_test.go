@@ -32,27 +32,27 @@ func TestRunnerPartialFailurePreservesSuccessfulPlatform(t *testing.T) {
 	repo := store.NewRepository(db)
 	v := int64(25000)
 	live := map[domain.Platform]provider.HashtagProvider{
-		domain.PlatformInstagram: &stubProvider{
-			platform: domain.PlatformInstagram,
+		domain.PlatformFacebook: &stubProvider{
+			platform: domain.PlatformFacebook,
 			res: domain.ProviderResult{
-				Platform:      domain.PlatformInstagram,
+				Platform:      domain.PlatformFacebook,
 				RawItemsCount: 2,
 				Videos: []domain.NormalizedVideo{
 					{
-						Platform:    domain.PlatformInstagram,
-						VideoID:     "ig_ok_1",
+						Platform:    domain.PlatformFacebook,
+						VideoID:     "fb_ok_1",
 						Hashtag:     "gta",
-						Permalink:   "https://www.instagram.com/reel/ig_ok_1/",
+						Permalink:   "https://www.facebook.com/reel/fb_ok_1/",
 						MediaType:   "reel",
 						ViewsCount:  &v,
-						ViewsSource: "videoPlayCount",
+						ViewsSource: "playCount",
 					},
 				},
 				SkippedNonVideo: 1,
 			},
 		},
-		domain.PlatformFacebook: &stubProvider{
-			platform: domain.PlatformFacebook,
+		domain.PlatformTikTok: &stubProvider{
+			platform: domain.PlatformTikTok,
 			err:      errors.New("apify timeout"),
 		},
 	}
@@ -60,17 +60,23 @@ func TestRunnerPartialFailurePreservesSuccessfulPlatform(t *testing.T) {
 	runner := NewRunnerWithProviders(repo, live, live, true)
 	defer func() { _ = runner.Shutdown(context.Background()) }()
 
-	rec, summary, err := runner.RunSync(context.Background(), domain.RunOptions{
-		Hashtag:   "#GTA",
-		Platforms: []domain.Platform{domain.PlatformInstagram, domain.PlatformFacebook},
+	opts := domain.RunOptions{
+		Hashtag:   "gta",
+		Platforms: []domain.Platform{domain.PlatformFacebook, domain.PlatformTikTok},
 		Limit:     20,
 		Mode:      domain.ModeLive,
-	})
-	if err != nil {
-		t.Fatalf("RunSync partial failure should not return error: %v", err)
 	}
+	created, err := repo.CreateRun(context.Background(), opts)
+	if err != nil {
+		t.Fatalf("CreateRun error: %v", err)
+	}
+	rec := runner.executeRun(context.Background(), created.ID, opts)
 	if rec.Status != domain.StatusPartial {
 		t.Fatalf("got status %s, want partial", rec.Status)
+	}
+	summary, err := repo.GetHashtagSummary(context.Background(), "gta")
+	if err != nil {
+		t.Fatalf("GetHashtagSummary error: %v", err)
 	}
 	if summary.GrandTotalViews != 25000 || summary.TotalVideos != 1 {
 		t.Fatalf("unexpected summary: %+v", summary)
@@ -101,19 +107,19 @@ func TestRunnerPersistsVideosWhenFetchContextCanceledAfterFetch(t *testing.T) {
 
 	v := int64(42000)
 	live := map[domain.Platform]provider.HashtagProvider{
-		domain.PlatformInstagram: &cancelOnFetchProvider{
+		domain.PlatformFacebook: &cancelOnFetchProvider{
 			cancel: cancel,
 			stubProvider: stubProvider{
-				platform: domain.PlatformInstagram,
+				platform: domain.PlatformFacebook,
 				res: domain.ProviderResult{
-					Platform:      domain.PlatformInstagram,
+					Platform:      domain.PlatformFacebook,
 					RawItemsCount: 1,
 					Videos: []domain.NormalizedVideo{
 						{
-							Platform:    domain.PlatformInstagram,
-							VideoID:     "ig_edge_1",
+							Platform:    domain.PlatformFacebook,
+							VideoID:     "fb_edge_1",
 							Hashtag:     "gta",
-							Permalink:   "https://www.instagram.com/reel/ig_edge_1/",
+							Permalink:   "https://www.facebook.com/reel/fb_edge_1/",
 							MediaType:   "reel",
 							ViewsCount:  &v,
 							ViewsSource: "videoPlayCount",
@@ -129,7 +135,7 @@ func TestRunnerPersistsVideosWhenFetchContextCanceledAfterFetch(t *testing.T) {
 
 	opts := domain.RunOptions{
 		Hashtag:   "gta",
-		Platforms: []domain.Platform{domain.PlatformInstagram},
+		Platforms: []domain.Platform{domain.PlatformFacebook},
 		Limit:     10,
 		Mode:      domain.ModeLive,
 	}
@@ -143,7 +149,7 @@ func TestRunnerPersistsVideosWhenFetchContextCanceledAfterFetch(t *testing.T) {
 		t.Fatalf("expected completed run preserving fetched views, got %+v", finalRec)
 	}
 
-	summary, err := repo.GetHashtagSummaryByPlatform(context.Background(), "gta", domain.PlatformInstagram)
+	summary, err := repo.GetHashtagSummaryByPlatform(context.Background(), "gta", domain.PlatformFacebook)
 	if err != nil {
 		t.Fatalf("GetHashtagSummaryByPlatform error: %v", err)
 	}

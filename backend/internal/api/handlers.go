@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -40,6 +41,9 @@ type Handler struct {
 	nowFn             func() time.Time
 	tikTokPaceMu      sync.Mutex
 	lastTikTokReqAt   time.Time
+	instagram         *InstagramRuns
+	igStarts          igStartLimiter
+	logger            *slog.Logger
 }
 
 func NewHandler(repo *store.Repository, runner *service.Runner) *Handler {
@@ -59,7 +63,20 @@ func NewHandler(repo *store.Repository, runner *service.Runner) *Handler {
 		tikTokCacheTTL:    defaultTikTokCacheTTL,
 		tikTokMinInterval: defaultTikTokMinInterval,
 		nowFn:             func() time.Time { return time.Now().UTC() },
+		logger:            slog.Default(),
 	}
+}
+
+func (h *Handler) WithLogger(l *slog.Logger) *Handler {
+	if l != nil {
+		h.logger = l
+	}
+	return h
+}
+
+func (h *Handler) internalError(w http.ResponseWriter, what string, err error) {
+	h.logger.Error("request failed", "what", what, "error", err)
+	writeError(w, http.StatusInternalServerError, what+". Coba lagi; kalau terulang, beri tahu developer.")
 }
 
 func (h *Handler) WithTikTokClient(c *tiktok.Client) *Handler {
@@ -204,7 +221,7 @@ func (h *Handler) ListHashtags(w http.ResponseWriter, r *http.Request) {
 
 	tags, err := h.repo.ListTrackedHashtagsByPlatform(r.Context(), platform)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal memuat daftar hashtag: %v", err))
+		h.internalError(w, "gagal memuat daftar hashtag", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -227,7 +244,7 @@ func (h *Handler) GetHashtagSummary(w http.ResponseWriter, r *http.Request) {
 
 	summary, err := h.repo.GetHashtagSummaryByPlatform(r.Context(), tag, platform)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal memuat ringkasan #%s: %v", tag, err))
+		h.internalError(w, fmt.Sprintf("gagal memuat ringkasan #%s", tag), err)
 		return
 	}
 	writeJSON(w, http.StatusOK, summary)
@@ -263,7 +280,7 @@ func (h *Handler) ListHashtagVideos(w http.ResponseWriter, r *http.Request) {
 		Limit:    limit,
 	})
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal memuat video #%s: %v", tag, err))
+		h.internalError(w, fmt.Sprintf("gagal memuat video #%s", tag), err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -273,15 +290,24 @@ func (h *Handler) ListHashtagVideos(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// createRunRequest is the body of POST /api/runs. Older dashboards still
+// send igResultsType, which no longer does anything: it is accepted and
+// ignored so those clients are not refused by DisallowUnknownFields.
+type createRunRequest struct {
+	domain.RunOptions
+	IGResultsType json.RawMessage `json:"igResultsType,omitempty"`
+}
+
 func (h *Handler) CreateRun(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	var opts domain.RunOptions
+	var req createRunRequest
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&opts); err != nil {
+	if err := dec.Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("payload JSON tidak valid: %v", err))
 		return
 	}
+	opts := req.RunOptions
 
 	if len(opts.Platforms) > 0 {
 		for _, p := range opts.Platforms {
@@ -298,12 +324,12 @@ func (h *Handler) CreateRun(w http.ResponseWriter, r *http.Request) {
 	} else {
 		var enabledMeta []domain.Platform
 		for _, p := range h.enabledPlatforms {
-			if p != domain.PlatformTikTok {
+			if p != domain.PlatformTikTok && p != domain.PlatformInstagram {
 				enabledMeta = append(enabledMeta, p)
 			}
 		}
 		if len(enabledMeta) == 0 {
-			writeError(w, http.StatusForbidden, "Platform Instagram dan Facebook belum tersedia.")
+			writeError(w, http.StatusForbidden, "Platform Facebook belum tersedia.")
 			return
 		}
 		opts.Platforms = enabledMeta
@@ -355,7 +381,7 @@ func (h *Handler) GetRun(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "run tidak ditemukan")
 			return
 		}
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membaca status run: %v", err))
+		h.internalError(w, "gagal membaca status run", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, rec)
@@ -504,13 +530,13 @@ func (h *Handler) FetchTikTokHashtag(w http.ResponseWriter, r *http.Request) {
 		"tiktok_challenge_detail",
 		parsed.CapturedAt,
 	); err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal menyimpan snapshot TikTok: %v", err))
+		h.internalError(w, "gagal menyimpan snapshot TikTok", err)
 		return
 	}
 
 	summary, err := h.repo.GetHashtagSummaryByPlatform(r.Context(), resolvedTag, domain.PlatformTikTok)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal memuat ringkasan TikTok #%s: %v", resolvedTag, err))
+		h.internalError(w, fmt.Sprintf("gagal memuat ringkasan TikTok #%s", resolvedTag), err)
 		return
 	}
 
@@ -555,12 +581,12 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 	if platform == domain.PlatformTikTok && format == "csv" {
 		snapshots, err := h.repo.ListAggregateSnapshots(r.Context(), domain.PlatformTikTok, tag, 500)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal mengambil riwayat TikTok: %v", err))
+			h.internalError(w, "gagal mengambil riwayat TikTok", err)
 			return
 		}
 		payload, err := exporter.ToAggregateCSV(snapshots)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membuat CSV: %v", err))
+			h.internalError(w, "gagal membuat CSV", err)
 			return
 		}
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -575,10 +601,10 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 		videos, err = h.repo.ListHashtagVideos(r.Context(), tag, domain.VideoQueryOptions{
 			Platform: string(platform),
 			Sort:     "views_desc",
-			Limit:    2000,
+			All:      true,
 		})
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal mengambil video untuk export: %v", err))
+			h.internalError(w, "gagal mengambil video untuk export", err)
 			return
 		}
 	}
@@ -586,7 +612,7 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 	if format == "csv" {
 		payload, err := exporter.ToCSV(videos)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membuat CSV: %v", err))
+			h.internalError(w, "gagal membuat CSV", err)
 			return
 		}
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
@@ -598,12 +624,12 @@ func (h *Handler) ExportHashtag(w http.ResponseWriter, r *http.Request) {
 
 	summary, err := h.repo.GetHashtagSummaryByPlatform(r.Context(), tag, platform)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal memuat ringkasan: %v", err))
+		h.internalError(w, "gagal memuat ringkasan", err)
 		return
 	}
 	payload, err := exporter.ToJSONReport(summary, videos)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("gagal membuat JSON: %v", err))
+		h.internalError(w, "gagal membuat JSON", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

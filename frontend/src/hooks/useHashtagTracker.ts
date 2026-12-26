@@ -87,7 +87,9 @@ export function useHashtagTracker() {
   sortByRef.current = sortBy;
   const expiredSyncKeyRef = useRef('');
   const switchAbortRef = useRef<AbortController | null>(null);
+  const instagramTagsAbortRef = useRef<AbortController | null>(null);
   const switchSeqRef = useRef(0);
+  const activePlatformRef = useRef(activePlatform);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(searchQuery), 200);
@@ -103,6 +105,7 @@ export function useHashtagTracker() {
   const loadTrackedList = useCallback(
     async (platform: Platform, preferredTag?: string, signal?: AbortSignal) => {
       const tags = await fetchTrackedHashtags(platform, signal);
+      if (signal?.aborted || activePlatformRef.current !== platform) return;
       setTrackedTags(tags);
       setSelectedTag((prev) => {
         if (preferredTag && tags.some((t) => t.hashtag === preferredTag)) {
@@ -117,6 +120,20 @@ export function useHashtagTracker() {
     [],
   );
 
+  const refreshInstagramTags = useCallback(async () => {
+    instagramTagsAbortRef.current?.abort();
+    const controller = new AbortController();
+    instagramTagsAbortRef.current = controller;
+    try {
+      const tags = await fetchTrackedHashtags('instagram', controller.signal);
+      if (!controller.signal.aborted) setTrackedTags(tags);
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat daftar hashtag Instagram');
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const ac = new AbortController();
     fetchHealth(ac.signal)
@@ -128,6 +145,7 @@ export function useHashtagTracker() {
         setHealth(h);
         setEnabledPlatforms(enabled);
         setAllowMockMode(h.allowMockMode ?? true);
+        activePlatformRef.current = enabled[0];
         setActivePlatform(enabled[0]);
         setDisplayedPlatform(enabled[0]);
         if (h.rateLimits) {
@@ -200,7 +218,7 @@ export function useHashtagTracker() {
   }, [displayedPlatform, cooldownUntilMs, resetAtMs, nowMs, refreshRateLimits]);
 
   useEffect(() => {
-    if (!selectedTag) {
+    if (!selectedTag || displayedPlatform === 'instagram') {
       setSummary(null);
       return;
     }
@@ -220,7 +238,7 @@ export function useHashtagTracker() {
   }, [selectedTag, displayedPlatform, refreshTick]);
 
   useEffect(() => {
-    if (!selectedTag || displayedPlatform === 'tiktok') {
+    if (!selectedTag || displayedPlatform !== 'facebook') {
       setVideos([]);
       setVideosLoading(false);
       return;
@@ -255,6 +273,7 @@ export function useHashtagTracker() {
         window.clearTimeout(pollTimerRef.current);
       }
       switchAbortRef.current?.abort();
+      instagramTagsAbortRef.current?.abort();
     };
   }, []);
 
@@ -269,17 +288,22 @@ export function useHashtagTracker() {
             return;
           }
           setIsSubmitting(false);
+          if (activePlatformRef.current !== platform) return;
           if (rec.status !== 'failed') {
             await loadTrackedList(platform, tag);
+            if (activePlatformRef.current !== platform) return;
             setSelectedTag(tag);
             setRefreshTick((n) => n + 1);
           } else {
             await loadTrackedList(platform);
+            if (activePlatformRef.current !== platform) return;
             setErrorMsg(rec.errorMessage || 'Gagal menghitung views.');
           }
         } catch (err) {
           setIsSubmitting(false);
-          setErrorMsg(err instanceof Error ? err.message : 'Gagal memantau proses');
+          if (activePlatformRef.current === platform) {
+            setErrorMsg(err instanceof Error ? err.message : 'Gagal memantau proses');
+          }
         }
       };
       pollTimerRef.current = window.setTimeout(tick, 450);
@@ -300,6 +324,7 @@ export function useHashtagTracker() {
         setActiveRun(rec);
         if (opts.mode === 'live') {
           void refreshRateLimits().catch((syncErr: unknown) => {
+            if (activePlatformRef.current !== targetPlatform) return;
             setErrorMsg(
               syncErr instanceof Error ? syncErr.message : 'Gagal memperbarui status kuota',
             );
@@ -312,6 +337,8 @@ export function useHashtagTracker() {
           setRateLimits((prev) => ({ ...prev, [err.rateLimit!.platform]: err.rateLimit! }));
           setNowMs(Date.now());
         }
+        // The person may have moved to another platform while the start was in flight.
+        if (activePlatformRef.current !== targetPlatform) return;
         setErrorMsg(err instanceof Error ? err.message : 'Gagal memulai pencarian');
       }
     },
@@ -327,6 +354,7 @@ export function useHashtagTracker() {
         setRateLimits((prev) => ({ ...prev, tiktok: res.rateLimit! }));
         setNowMs(Date.now());
       }
+      if (activePlatformRef.current !== 'tiktok') return;
       if (selectedTagRef.current !== res.hashtag) {
         skipNextSummaryFetchRef.current = `tiktok:${res.hashtag}`;
       }
@@ -335,13 +363,15 @@ export function useHashtagTracker() {
       setSummary(res.summary);
       setSelectedTag(res.hashtag);
       const tags = await fetchTrackedHashtags('tiktok');
-      setTrackedTags(tags);
+      if (activePlatformRef.current === 'tiktok') setTrackedTags(tags);
     } catch (err) {
       if (err instanceof ApiError && err.rateLimit) {
         setRateLimits((prev) => ({ ...prev, tiktok: err.rateLimit! }));
         setNowMs(Date.now());
       }
-      setErrorMsg(err instanceof Error ? err.message : 'Gagal mengambil data TikTok');
+      if (activePlatformRef.current === 'tiktok') {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal mengambil data TikTok');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -352,6 +382,7 @@ export function useHashtagTracker() {
       if (platform === activePlatform || !enabledPlatforms.includes(platform)) return;
 
       switchAbortRef.current?.abort();
+      instagramTagsAbortRef.current?.abort();
       const ac = new AbortController();
       switchAbortRef.current = ac;
       const seq = ++switchSeqRef.current;
@@ -363,6 +394,7 @@ export function useHashtagTracker() {
       setSearchQuery('');
       setDebouncedSearch('');
       setActiveRun((prev) => (prev && prev.status !== 'running' ? null : prev));
+      activePlatformRef.current = platform;
       setActivePlatform(platform);
       setIsPlatformFading(true);
 
@@ -371,8 +403,8 @@ export function useHashtagTracker() {
       const loadTarget = async () => {
         const tags = await fetchTrackedHashtags(platform, ac.signal);
         const nextTag = tags.length > 0 ? tags[0].hashtag : '';
-        if (!nextTag) {
-          return { tags, nextTag: '', nextSummary: null as HashtagSummary | null, nextVideos: [] as VideoViewRow[] };
+        if (!nextTag || platform === 'instagram') {
+          return { tags, nextTag, nextSummary: null as HashtagSummary | null, nextVideos: [] as VideoViewRow[] };
         }
         const [nextSummary, nextVideos] = await Promise.all([
           fetchHashtagSummary(nextTag, platform, ac.signal),
@@ -390,7 +422,7 @@ export function useHashtagTracker() {
       void Promise.all([fadeWait, loadTarget()])
         .then(([, data]) => {
           if (ac.signal.aborted || seq !== switchSeqRef.current) return;
-          if (data.nextTag) {
+          if (data.nextTag && platform !== 'instagram') {
             skipNextSummaryFetchRef.current = `${platform}:${data.nextTag}`;
             if (platform !== 'tiktok') {
               skipNextVideosFetchRef.current = `${platform}:${data.nextTag}::${sortByRef.current}`;
@@ -468,6 +500,7 @@ export function useHashtagTracker() {
     startRun,
     fetchTikTok,
     selectTag,
+    refreshInstagramTags,
     clearError,
   };
 }

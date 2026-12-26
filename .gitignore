@@ -21,3 +21,12 @@ npm-debug.log*
 
 # OS
 .DS_Store
+
+# Docs
+docs/
+
+# Instagram session and probe dumps (they sit next to DB_PATH, which can be outside data/)
+instagram-session
+instagram-session*.tmp
+probe-responses/
+probe-unrecognized-*.txt

@@ -1,0 +1,61 @@
+import type { IGRunStatus, IGStopReason } from '../types';
+
+export const IG_STOP_REASONS: Record<IGStopReason, { reason: string; next: string }> = {
+  login_required: {
+    reason: 'Sesi Instagram akun dummy sudah kedaluwarsa.',
+    next: 'Minta developer memperbarui cookie sesi (IG_SESSION_COOKIE) dan mengeceknya dengan make ig-probe-session, lalu mulai lagi.',
+  },
+  checkpoint: {
+    reason: 'Instagram meminta verifikasi akun dummy.',
+    next: 'Minta developer membuka akun dummy di browser dan menyelesaikan verifikasinya.',
+  },
+  rate_limited: {
+    reason: 'Instagram membatasi permintaan dari akun dummy.',
+    next: 'Beri jeda beberapa jam sebelum mulai lagi, supaya akun dummy tidak makin dibatasi.',
+  },
+  unrecognized_response: {
+    reason: 'Instagram menjawab dengan sesuatu yang tidak dikenali; bisa jadi ada yang berubah di sisi Instagram.',
+    next: 'Minta developer memeriksanya dengan make ig-probe.',
+  },
+  unreachable: {
+    reason: 'Instagram tidak bisa dihubungi.',
+    next: 'Periksa koneksi internet, lalu mulai lagi.',
+  },
+  cancelled: {
+    reason: 'Run dihentikan.',
+    next: 'Reel yang sudah dibaca tersimpan dan masuk ke total hashtag. Mulai lagi kapan saja.',
+  },
+};
+
+export const IG_RUN_STATUS_LABELS: Record<IGRunStatus, string> = {
+  queued: 'Menunggu giliran',
+  running: 'Berjalan',
+  succeeded: 'Selesai',
+  stopped: 'Berhenti',
+  failed: 'Gagal',
+};
+
+export const IG_LEFT_OUT_LABELS: Record<string, string> = {
+  views_hidden: 'views disembunyikan',
+  private: 'akun privat',
+  not_found: 'tidak ditemukan',
+  limit_reached: 'terlalu lama di tab Reels',
+  blocked: 'terhenti karena blokir',
+  unreachable: 'Instagram tidak terhubung',
+  cancelled: 'run dihentikan',
+};
+
+export function igStopReasonText(reason: IGStopReason | null): { reason: string; next: string } {
+  if (reason && reason in IG_STOP_REASONS) return IG_STOP_REASONS[reason];
+  return {
+    reason: 'Run berhenti tanpa alasan yang dikenali.',
+    next: 'Minta developer memeriksa log server.',
+  };
+}
+
+export function igLeftOutText(leftOut: Record<string, number>): string {
+  return Object.entries(leftOut)
+    .filter(([, n]) => n > 0)
+    .map(([status, n]) => `${n} ${IG_LEFT_OUT_LABELS[status] ?? status}`)
+    .join(', ');
+}

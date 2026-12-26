@@ -1,0 +1,93 @@
+{
+  "base_url": "https://www.instagram.com",
+  "graphql_path": "/api/graphql",
+  "post_detail_path": "/api/v1/media/{pk}/info/",
+  "page": {
+    "path": "/",
+    "headers": {
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
+      "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+      "Sec-Ch-Ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+      "Sec-Ch-Ua-Mobile": "?0",
+      "Sec-Ch-Ua-Platform": "\"Windows\"",
+      "Sec-Fetch-Dest": "document",
+      "Sec-Fetch-Mode": "navigate",
+      "Sec-Fetch-Site": "none",
+      "Sec-Fetch-User": "?1",
+      "Upgrade-Insecure-Requests": "1"
+    }
+  },
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "app_id": "936619743392459",
+  "headers": {
+    "X-ASBD-ID": "359341",
+    "X-IG-D": "www",
+    "X-Requested-With": "XMLHttpRequest",
+    "Origin": "https://www.instagram.com",
+    "Referer": "https://www.instagram.com/",
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
+    "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+    "Sec-Ch-Ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+    "Sec-Ch-Ua-Full-Version-List": "\"Chromium\";v=\"158.0.8127.89\", \"Not.A/Brand\";v=\"24.0.0.0\", \"Google Chrome\";v=\"158.0.8127.89\"",
+    "Sec-Ch-Ua-Mobile": "?0",
+    "Sec-Ch-Ua-Model": "\"\"",
+    "Sec-Ch-Ua-Platform": "\"Windows\"",
+    "Sec-Ch-Ua-Platform-Version": "\"19.0.0\""
+  },
+  "form": {
+    "__a": "1",
+    "__comet_req": "7",
+    "__d": "www",
+    "__user": "0",
+    "fb_api_caller_class": "RelayModern",
+    "server_timestamps": "true"
+  },
+  "search": {
+    "doc_id": "30002314729354907",
+    "friendly_name": "PolarisKeywordSearchExplorePageRelayQuery",
+    "variables": {
+      "query": "#{{tag}}",
+      "search_session_id": "{{search_session_id}}",
+      "serp_session_id": "{{search_session_id}}"
+    },
+    "next_page": {
+      "doc_id": "28175842718758182",
+      "friendly_name": "PolarisKeywordSearchExplorePageRelayPaginationQuery",
+      "variables": {
+        "after": "{{cursor}}",
+        "first": 24,
+        "query": "#{{tag}}",
+        "search_session_id": "{{search_session_id}}",
+        "serp_session_id": "{{search_session_id}}"
+      }
+    }
+  },
+  "profile_reels": {
+    "doc_id": "29229614956707837",
+    "friendly_name": "PolarisProfileReelsTabContentQuery_connection",
+    "variables": {
+      "after": "{{cursor}}",
+      "data": {
+        "include_feed_video": true,
+        "page_size": 12,
+        "target_user_id": "{{user_id}}"
+      },
+      "first": 12,
+      "showProductTagBadge": false,
+      "id": "{{user_id}}",
+      "__relay_internal__pv__PolarisProductTagIndicatorEnabledrelayprovider": false,
+      "__relay_internal__pv__PolarisShortDramaEnabledrelayprovider": true
+    }
+  },
+  "pacing": {
+    "concurrency": 3,
+    "retry_after_seconds": 30,
+    "timeout_seconds": 20
+  },
+  "limits": {
+    "stop_search_after_empty_pages": 10,
+    "stop_profile_after_empty_pages": 25
+  }
+}
