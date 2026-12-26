@@ -66,6 +66,6 @@ func printUsage(out io.Writer) {
 
 Usage:
   meta-views serve  [--host 127.0.0.1] [--port 8080]
-  meta-views fetch  --hashtag <tag> [--platforms fb] [--limit 50] [--mock] [--enrich-fb]
-  meta-views ig-probe -tag <tag> | -check [-tag <tag>] | -session [-tag <tag>] | -detail <code> [-keep]`)
+  meta-views ig-probe -tag <tag> | -check [-tag <tag>] | -session [-tag <tag>] | -detail <code> [-keep]
+  meta-views fb-probe -tag <tag> | -check [-tag <tag>] | -session | -owner <id> [-keep]`)
 }

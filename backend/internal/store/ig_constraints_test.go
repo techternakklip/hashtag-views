@@ -22,7 +22,6 @@ func TestEveryConnectionGetsThePragmas(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 
-	// Throw the first connection away, so the pool opens a new one.
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +45,6 @@ func TestEveryConnectionGetsThePragmas(t *testing.T) {
 	}
 }
 
-// migrationsUpTo is the embedded migrations before the named file.
 func migrationsUpTo(t *testing.T, before string) fs.FS {
 	t.Helper()
 	out := fstest.MapFS{}

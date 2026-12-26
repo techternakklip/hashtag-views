@@ -1,7 +1,9 @@
 import { getExportUrl } from '../../api/client';
 import { useInstagramOverview } from '../../hooks/useInstagramOverview';
+import type { EnginePlatform } from '../../types';
+import { viewsText } from '../../utils/engine';
 import { formatNumber } from '../../utils/format';
-import { igLeftOutText } from '../../utils/instagramText';
+import { igLeftOutText, reelsReadText } from '../../utils/instagramText';
 import { InstagramHistory } from './InstagramHistory';
 import { InstagramReels } from './InstagramReels';
 
@@ -12,6 +14,7 @@ export function InstagramResults({
   historyKey,
   showTotal,
   onMonitor,
+  platform = 'instagram',
 }: {
   tag: string;
   detailed: boolean;
@@ -19,10 +22,15 @@ export function InstagramResults({
   historyKey: string;
   showTotal: boolean;
   onMonitor: (id: number) => void;
+  platform?: EnginePlatform;
 }) {
-  const { state, retry } = useInstagramOverview(tag, reloadKey);
+  const { state, retry } = useInstagramOverview(tag, reloadKey, platform);
   const total = state.status === 'success' ? state.overview.total : null;
-  const leftOut = total ? igLeftOutText(total.leftOut) : '';
+  const read = total ? reelsReadText(total, platform) : null;
+  const leftOutTitle = total && Object.keys(total.leftOut).length > 0
+    ? `Belum terbaca: ${igLeftOutText(total.leftOut, platform)}`
+    : undefined;
+  const rounded = total?.rounded ?? false;
 
   return (
     <div className="space-y-4">
@@ -50,33 +58,32 @@ export function InstagramResults({
                 <h2 className="text-sm font-medium">Perkiraan total views #{tag}</h2>
                 {total.counted > 0 ? (
                   <>
-                    <p className="text-2xl font-semibold tabular-nums">{formatNumber(total.totalViews)}</p>
-                    <p className="text-xs text-zinc-600">
-                      Akumulasi views terakhir dari {formatNumber(total.counted)} Reels yang ditemukan di semua run.
-                    </p>
+                    <p className="text-2xl font-semibold tabular-nums">{viewsText(total.totalViews, rounded, formatNumber)}</p>
+                    <p className="text-xs text-zinc-600" title={read?.title}>{read?.text}</p>
                   </>
-                ) : <p className="text-xs text-zinc-600">Views belum terbaca untuk Reel yang tersimpan.</p>}
-                {leftOut && <p className="text-xs text-zinc-600">Di luar total · {leftOut}.</p>}
+                ) : (
+                  <p className="text-xs text-zinc-600" title={leftOutTitle}>
+                    Views belum terbaca untuk Reel yang tersimpan.
+                  </p>
+                )}
               </>
             )}
-            {total.stale > 0 && (
-              <p className="text-xs text-zinc-600">
-                {formatNumber(total.stale)} Reel masih dihitung memakai views dari pengecekan sebelumnya.
-              </p>
-            )}
             <div className="flex flex-wrap gap-2 text-xs">
-              <a className="glass-button-muted rounded-full px-3 py-1.5" href={getExportUrl(tag, 'csv', 'instagram')}>
+              <a className="glass-button-excel rounded-full px-3 py-1.5 text-emerald-800" href={getExportUrl(tag, 'xlsx', platform)}>
+                Unduh Excel
+              </a>
+              <a className="glass-button-muted rounded-full px-3 py-1.5" href={getExportUrl(tag, 'csv', platform)}>
                 Unduh CSV
               </a>
-              <a className="glass-button-muted rounded-full px-3 py-1.5" href={getExportUrl(tag, 'json', 'instagram')}>
+              <a className="glass-button-muted rounded-full px-3 py-1.5" href={getExportUrl(tag, 'json', platform)}>
                 Unduh JSON
               </a>
             </div>
           </section>
-          {total.reels.length > 0 && <InstagramReels reels={total.reels} detailed={detailed} />}
+          {total.reels.length > 0 && <InstagramReels reels={total.reels} detailed={detailed} platform={platform} rounded={rounded} />}
         </>
       )}
-      <InstagramHistory tag={tag} reloadKey={historyKey} onMonitor={onMonitor} />
+      <InstagramHistory tag={tag} reloadKey={historyKey} onMonitor={onMonitor} platform={platform} />
     </div>
   );
 }

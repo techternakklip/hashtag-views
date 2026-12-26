@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// serve and ig-probe can save at once: each save has its own temp file, and the
-// swap is retried while Windows refuses to replace a file being replaced.
 func TestSessionsSavedAtOnceLeaveOneWholeFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "instagram-session")

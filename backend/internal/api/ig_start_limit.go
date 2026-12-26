@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// At most igMaxStartsPerWindow Instagram runs may be started in any
-// igStartWindow, counted for every client together: there is one dummy
-// account behind them.
 const (
 	igMaxStartsPerWindow = 10
 	igStartWindow        = time.Minute
@@ -19,8 +16,6 @@ type igStartLimiter struct {
 	starts []time.Time
 }
 
-// take counts a start at now. When the window is full it counts nothing and
-// says how long until the oldest start leaves the window.
 func (l *igStartLimiter) take(now time.Time) (time.Duration, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -32,7 +27,6 @@ func (l *igStartLimiter) take(now time.Time) (time.Duration, bool) {
 	return 0, true
 }
 
-// undo takes back a start that did not create a run.
 func (l *igStartLimiter) undo(at time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

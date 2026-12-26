@@ -16,11 +16,8 @@ import (
 	"time"
 
 	"meta-hashtag-views/internal/api"
-	"meta-hashtag-views/internal/apify"
 	"meta-hashtag-views/internal/config"
 	"meta-hashtag-views/internal/domain"
-	"meta-hashtag-views/internal/parser"
-	"meta-hashtag-views/internal/service"
 	"meta-hashtag-views/internal/store"
 )
 
@@ -45,28 +42,21 @@ func Run(args []string, stdout, stderr io.Writer) error {
 	defer db.Close()
 
 	repo := store.NewRepository(db)
-	apifyClient := apify.NewClient(cfg.ApifyAPIToken)
-	runner := service.NewRunner(repo, apifyClient, cfg)
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = runner.Shutdown(shutdownCtx)
-	}()
 
 	switch cmd {
 	case "serve":
-		return runServe(cfg, repo, runner, rest, stdout, stderr)
-	case "fetch":
-		return runFetch(runner, rest, stdout, stderr)
+		return runServe(cfg, repo, rest, stdout, stderr)
 	case "ig-probe":
 		return runIGProbe(cfg, repo, rest, stdout, stderr)
+	case "fb-probe":
+		return runFBProbe(cfg, repo, rest, stdout, stderr)
 	default:
 		printUsage(stderr)
 		return fmt.Errorf("subcommand tidak dikenal: %q", cmd)
 	}
 }
 
-func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner, args []string, stdout, stderr io.Writer) error {
+func runServe(cfg config.Config, repo *store.Repository, args []string, stdout, stderr io.Writer) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	host := fs.String("host", cfg.Host, "HTTP server bind host")
@@ -79,13 +69,17 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	handler := api.NewHandler(repo, runner).
+	handler := api.NewHandler(repo).
 		WithEnabledPlatforms(cfg.EnabledPlatforms).
-		WithAllowMockMode(cfg.AllowMockMode).
 		WithLogger(logger)
 	noRunner := make(chan struct{})
 	close(noRunner)
-	var igDone <-chan struct{} = noRunner
+	var igDone, fbDone <-chan struct{} = noRunner, noRunner
+	stopRunners := func() {
+		stop()
+		<-igDone
+		<-fbDone
+	}
 	if slices.Contains(cfg.EnabledPlatforms, string(domain.PlatformInstagram)) {
 		igRuns, done, err := startIGRunner(ctx, cfg, repo, logger)
 		if err != nil {
@@ -93,6 +87,15 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 		}
 		handler.WithInstagram(igRuns)
 		igDone = done
+	}
+	if slices.Contains(cfg.EnabledPlatforms, string(domain.PlatformFacebook)) {
+		fbRuns, done, err := startFBRunner(ctx, cfg, repo, logger)
+		if err != nil {
+			stopRunners()
+			return err
+		}
+		handler.WithFacebook(fbRuns)
+		fbDone = done
 	}
 	router := api.NewRouter(handler, api.RouterOptions{
 		AllowedOrigin:   cfg.FrontendOrigin,
@@ -115,9 +118,7 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 		logger.Info("Meta Hashtag Views API listening",
 			"addr", formatLogURL(listenAddr),
 			"db_path", cfg.DBPath,
-			"apify_configured", cfg.ApifyAPIToken != "",
 			"enabled_platforms", cfg.EnabledPlatforms,
-			"allow_mock_mode", cfg.AllowMockMode,
 		)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
@@ -127,64 +128,16 @@ func runServe(cfg config.Config, repo *store.Repository, runner *service.Runner,
 
 	select {
 	case err := <-errCh:
-		stop()
-		<-igDone
+		stopRunners()
 		return err
 	case <-ctx.Done():
 		logger.Info("shutting down HTTP server")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		err := srv.Shutdown(shutdownCtx)
-		<-igDone
+		stopRunners()
 		return err
 	}
-}
-
-func runFetch(runner *service.Runner, args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("fetch", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	hashtag := fs.String("hashtag", "", "Hashtag target (contoh: gta atau #gta)")
-	platformsRaw := fs.String("platforms", "fb", "Platform target: fb (Instagram: ig-probe atau /api/instagram/runs)")
-	limit := fs.Int("limit", 50, "Limit item per platform")
-	mock := fs.Bool("mock", false, "Jalankan mode simulasi tanpa kredit Apify")
-	enrichFB := fs.Bool("enrich-fb", false, "Enrich video FB yang views-nya kosong dengan FB Reels Scraper")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-
-	platforms, err := parser.ParsePlatforms(*platformsRaw)
-	if err != nil {
-		return err
-	}
-
-	mode := domain.ModeLive
-	if *mock {
-		mode = domain.ModeMock
-	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
-
-	fmt.Fprintf(stdout, "Menarik data video #%s (platforms=%s, limit=%d, mode=%s)...\n",
-		strings.TrimLeft(strings.TrimSpace(*hashtag), "#"), *platformsRaw, *limit, mode)
-
-	rec, summary, err := runner.RunSync(ctx, domain.RunOptions{
-		Hashtag:   *hashtag,
-		Platforms: platforms,
-		Limit:     *limit,
-		Mode:      mode,
-		EnrichFB:  *enrichFB,
-	})
-	if err != nil {
-		return err
-	}
-
-	fmt.Fprintf(stdout, "Run #%d selesai dengan status: %s\n", rec.ID, rec.Status)
-	if rec.ErrorMessage != "" {
-		fmt.Fprintf(stdout, "Catatan / Peringatan: %s\n", rec.ErrorMessage)
-	}
-	printSummary(stdout, summary)
-	return nil
 }
 
 func formatListenAddr(host, port string) string {

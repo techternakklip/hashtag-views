@@ -153,8 +153,6 @@ func GetIGRun(ctx context.Context, repo *store.Repository, id int64) (IGRunDetai
 	return detail, nil
 }
 
-// igViewsRead tells a Reel whose views were read this run from one left
-// unchecked (blocked, cancelled, private, ...), which was not refreshed.
 func igViewsRead(status string) bool {
 	return status == string(igdomain.ReelCounted) || status == string(igdomain.ReelViewsHidden)
 }

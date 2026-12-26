@@ -28,8 +28,6 @@ type profileReelPayload struct {
 	ClipsTabPinnedUserIDs []idPayload `json:"clips_tab_pinned_user_ids"`
 }
 
-// parseProfileReelsPage reads one page of userID's Reels tab. A Reel is pinned
-// only when userID itself pinned it: a collaborator's pin does not count.
 func parseProfileReelsPage(body []byte, userID string) (ProfileReelsPage, error) {
 	if blocked := failureIn(EndpointProfileReels, body); blocked != nil {
 		return ProfileReelsPage{}, blocked

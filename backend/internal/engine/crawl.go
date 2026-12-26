@@ -45,9 +45,6 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 				refreshed = append(refreshed, k)
 				delete(unseen, r.Code)
 			}
-			// The tab runs newest first, but a collab Reel can sit out of
-			// order: only olderInARowToStop Reels in a row older than the
-			// oldest target, across pages, mean the targets were passed.
 			switch {
 			case r.Pinned:
 			case r.PK < oldest:
@@ -74,7 +71,6 @@ func crawlReelsTab(ctx context.Context, p instagram.Provider, ownerID string, ta
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil
 		case result.EndCursor == cursor || cursors[result.EndCursor]:
-			// Instagram sent a cursor it already sent: the next pages would repeat.
 			markPending(pending, igdomain.ReelLimitReached)
 			return refreshed, nil
 		}

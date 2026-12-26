@@ -347,7 +347,7 @@ func TestAServerErrorIsRetriedOnceAfterThirtySeconds(t *testing.T) {
 	}
 }
 
-func TestTwoServerErrorsInARowStopTheRunAsUnreachable(t *testing.T) {
+func TestTwoServerErrorsInARowStopTheRunAsServerError(t *testing.T) {
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
@@ -358,8 +358,8 @@ func TestTwoServerErrorsInARowStopTheRunAsUnreachable(t *testing.T) {
 
 	_, err := c.NewRun().SearchHashtag(context.Background(), "cars", "")
 
-	if !errors.Is(err, ErrUnreachable) {
-		t.Errorf("error = %v, want ErrUnreachable", err)
+	if !errors.Is(err, ErrServerError) || errors.Is(err, ErrUnreachable) {
+		t.Errorf("error = %v, want ErrServerError (Instagram answered), not ErrUnreachable", err)
 	}
 	if hits.Load() != 2 {
 		t.Errorf("requests = %d, want 2", hits.Load())
@@ -559,6 +559,34 @@ func TestEachRunHasItsOwnConcurrency(t *testing.T) {
 	}
 	if hits.Load() != 12 {
 		t.Errorf("requests = %d, want 12", hits.Load())
+	}
+}
+
+func TestOneRunWithOneSlotSendsOneRequestAtATime(t *testing.T) {
+	server, counter, _ := slowServer(t, 20*time.Millisecond)
+	c := newTestClient(t, server, func(cfg *WebConfig) { cfg.Concurrency = 1 })
+	var clockMu sync.Mutex
+	c.sleep = func(ctx context.Context, d time.Duration) error {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		c.clock = c.clock.Add(d)
+		return nil
+	}
+	c.now = func() time.Time {
+		clockMu.Lock()
+		defer clockMu.Unlock()
+		return c.clock
+	}
+
+	run := c.NewRun()
+	inParallel(4, func() {
+		if _, err := run.GetPostDetail(context.Background(), "DgYIAlyBaZ5"); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if most := counter.most.Load(); most != 1 {
+		t.Errorf("at most %d requests of one run were in flight, want 1", most)
 	}
 }
 

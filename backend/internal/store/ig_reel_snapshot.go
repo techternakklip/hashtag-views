@@ -33,7 +33,6 @@ type IGReelState struct {
 
 const igSnapshotColumns = `run_id, hashtag, code, pk, owner_id, owner_username, caption, taken_at, play_count, status, source, created_at`
 
-// IGInsertSnapshots stores all the snapshots or none of them.
 func (r *Repository) IGInsertSnapshots(ctx context.Context, snapshots []IGSnapshotRow) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {

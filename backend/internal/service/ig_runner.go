@@ -153,8 +153,6 @@ func (r *IGRunner) haltAll(ctx context.Context, blockedID int64, reason igdomain
 	return nil
 }
 
-// The request log only feeds ig-probe's last-24-hours count; rows older than
-// igRequestLogKeep are removed, checked every igPruneEvery.
 const (
 	igRequestLogKeep = 30 * 24 * time.Hour
 	igPruneEvery     = 6 * time.Hour

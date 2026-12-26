@@ -1,22 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Clock, Loader2, Search, SlidersHorizontal } from 'lucide-react';
-import type { Platform, RateLimitStatus, RunMode, RunOptions, TrackedHashtag } from '../types';
+import { Clock, Loader2, Search } from 'lucide-react';
+import type { Platform, RateLimitStatus, TrackedHashtag } from '../types';
+import { isEnginePlatform } from '../utils/engine';
 import { formatCompact, formatDurationClock, formatPlatformLabel } from '../utils/format';
 import { PlatformIcon } from './PlatformIcon';
 import { RateLimitBar } from './RateLimitBar';
 import { SegmentedControl, type SegmentOption } from './SegmentedControl';
-import { SelectMenu, type SelectOption } from './SelectMenu';
 
 export type ViewMode = 'simple' | 'detailed';
 
 interface SearchHeaderProps {
   enabledPlatforms: Platform[];
-  allowMockMode: boolean;
   activePlatform: Platform;
   displayedPlatform: Platform;
   isPlatformFading: boolean;
   viewMode: ViewMode;
-  hasApifyToken: boolean;
+  showViewMode: boolean;
   isSubmitting: boolean;
   selectedTag: string;
   trackedTags: TrackedHashtag[];
@@ -26,39 +25,30 @@ interface SearchHeaderProps {
   onSelectPlatform: (platform: Platform) => void;
   onChangeViewMode: (mode: ViewMode) => void;
   onSelectTag: (tag: string) => void;
-  onSubmit: (opts: RunOptions) => void;
-  onStartInstagram: (hashtag: string) => void;
+  onStartEngine: (hashtag: string) => void;
   onFetchTikTok: (hashtag: string, force?: boolean) => void;
 }
 
-const INSTAGRAM_HASHTAG = /^[\p{L}\p{M}\p{N}_]{1,100}$/u;
+function betaLabel(platform: 'instagram' | 'facebook', name: string) {
+  return (
+    <>
+      <span aria-hidden="true" className="hidden shrink-0 min-[440px]:inline-flex">
+        <PlatformIcon platform={platform} className="h-4 w-4" />
+      </span>
+      <span className="inline-flex items-center gap-1">
+        {name}
+        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-amber-900">
+          Beta
+        </span>
+      </span>
+    </>
+  );
+}
+const ENGINE_HASHTAG = /^[\p{L}\p{M}\p{N}_]{1,100}$/u;
 
 const PLATFORM_OPTIONS: SegmentOption<Platform>[] = [
-  {
-    value: 'instagram',
-    label: (
-      <>
-        <span aria-hidden="true" className="hidden shrink-0 min-[440px]:inline-flex">
-          <PlatformIcon platform="instagram" className="h-4 w-4" />
-        </span>
-        <span className="inline-flex items-center gap-1">
-          Instagram
-          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-amber-900">
-            Beta
-          </span>
-        </span>
-      </>
-    ),
-  },
-  {
-    value: 'facebook',
-    label: (
-      <>
-        <PlatformIcon platform="facebook" className="h-4 w-4 shrink-0" />
-        Facebook
-      </>
-    ),
-  },
+  { value: 'instagram', label: betaLabel('instagram', 'Instagram') },
+  { value: 'facebook', label: betaLabel('facebook', 'Facebook') },
   {
     value: 'tiktok',
     label: (
@@ -75,22 +65,13 @@ const VIEW_MODE_OPTIONS: SegmentOption<ViewMode>[] = [
   { value: 'detailed', label: 'Lengkap' },
 ];
 
-const LIMIT_OPTIONS: SelectOption<number>[] = [
-  { value: 20, label: '20 video' },
-  { value: 50, label: '50 video' },
-  { value: 100, label: '100 video' },
-  { value: 250, label: '250 video' },
-  { value: 500, label: '500 video' },
-];
-
 export function SearchHeader({
   enabledPlatforms,
-  allowMockMode,
   activePlatform,
   displayedPlatform,
   isPlatformFading,
   viewMode,
-  hasApifyToken,
+  showViewMode,
   isSubmitting,
   selectedTag,
   trackedTags,
@@ -100,16 +81,10 @@ export function SearchHeader({
   onSelectPlatform,
   onChangeViewMode,
   onSelectTag,
-  onSubmit,
-  onStartInstagram,
+  onStartEngine,
   onFetchTikTok,
 }: SearchHeaderProps) {
   const [hashtag, setHashtag] = useState(selectedTag || '');
-  const [limit, setLimit] = useState(50);
-  const [mode, setMode] = useState<RunMode>(!allowMockMode || hasApifyToken ? 'live' : 'mock');
-  const [enrichFb, setEnrichFb] = useState(false);
-  const [showOptions, setShowOptions] = useState(false);
-  const [optionsOverflow, setOptionsOverflow] = useState(false);
   const [localError, setLocalError] = useState('');
   const railRef = useRef<HTMLDivElement | null>(null);
   const [railFade, setRailFade] = useState({ left: false, right: false });
@@ -140,41 +115,21 @@ export function SearchHeader({
   }, [trackedTags, displayedPlatform, viewMode, updateRailFade]);
 
   useEffect(() => {
-    if (!allowMockMode) {
-      setMode('live');
-      return;
-    }
-    setMode((prev) => {
-      if (!hasApifyToken && prev === 'live') return 'mock';
-      return prev;
-    });
-  }, [hasApifyToken, allowMockMode]);
-
-  useEffect(() => {
     setLocalError('');
-    setShowOptions(false);
   }, [activePlatform]);
 
   useEffect(() => {
     setHashtag(selectedTag || '');
   }, [selectedTag, displayedPlatform]);
 
-  const isFacebook = displayedPlatform === 'facebook';
   const platformLabel = formatPlatformLabel(displayedPlatform);
   const isDetailed = viewMode === 'detailed';
 
-  useEffect(() => {
-    if (!(isDetailed && showOptions && isFacebook)) {
-      setOptionsOverflow(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setOptionsOverflow(true), 300);
-    return () => window.clearTimeout(timer);
-  }, [isDetailed, showOptions, isFacebook]);
-  const isSimulated = isFacebook && allowMockMode && (!hasApifyToken || mode === 'mock');
-  const isCoolingDown = activePlatform !== 'instagram' && !isSimulated && cooldownSeconds > 0;
+  const showsRateLimit = !isEnginePlatform(displayedPlatform);
+  const isCoolingDown = !isEnginePlatform(activePlatform) && cooldownSeconds > 0;
   const submitDisabled = isSubmitting || isCoolingDown ||
-    (activePlatform !== displayedPlatform && [activePlatform, displayedPlatform].includes('instagram'));
+    (activePlatform !== displayedPlatform &&
+      (isEnginePlatform(activePlatform) || isEnginePlatform(displayedPlatform)));
   const visiblePlatformOptions = useMemo(() => {
     const byValue = new Map(PLATFORM_OPTIONS.map((opt) => [opt.value, opt]));
     return enabledPlatforms
@@ -193,18 +148,6 @@ export function SearchHeader({
     isPlatformFading ? 'platform-fade-out' : 'platform-fade-in'
   }`;
 
-  const sourceOptions = useMemo<SegmentOption<RunMode>[]>(() => {
-    const liveOption: SegmentOption<RunMode> = {
-      value: 'live',
-      label: 'Live',
-      disabled: !hasApifyToken,
-      title: hasApifyToken
-        ? 'Tarik data nyata via Apify'
-        : 'Isi APIFY_API_TOKEN di .env untuk mengaktifkan data nyata',
-    };
-    return allowMockMode ? [{ value: 'mock', label: 'Simulasi' }, liveOption] : [liveOption];
-  }, [hasApifyToken, allowMockMode]);
-
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (submitDisabled) return;
@@ -215,31 +158,21 @@ export function SearchHeader({
       return;
     }
 
-    if (activePlatform === 'tiktok') {
-      onFetchTikTok(cleaned, false);
-      return;
-    }
-
-    if (activePlatform === 'instagram') {
-      if (!INSTAGRAM_HASHTAG.test(cleaned)) {
-        setLocalError('Hashtag Instagram hanya boleh berisi huruf, angka, dan _ (maksimal 100 karakter).');
+    if (isEnginePlatform(activePlatform)) {
+      if (!ENGINE_HASHTAG.test(cleaned)) {
+        setLocalError(`Hashtag ${formatPlatformLabel(activePlatform)} hanya boleh berisi huruf, angka, dan _ (maksimal 100 karakter).`);
         return;
       }
-      onStartInstagram(cleaned);
+      onStartEngine(cleaned);
       return;
     }
 
-    onSubmit({
-      hashtag: cleaned,
-      platforms: [activePlatform],
-      limit: isDetailed ? limit : 50,
-      mode: allowMockMode ? (hasApifyToken ? mode : 'mock') : 'live',
-      enrichFb: activePlatform === 'facebook' && isDetailed && enrichFb,
-    });
+    onFetchTikTok(cleaned, false);
   };
 
   return (
     <div className="relative z-20 space-y-5">
+      {(visiblePlatformOptions.length > 1 || showViewMode) && (
       <div
         className={`flex flex-wrap items-center gap-3 ${
           visiblePlatformOptions.length > 1
@@ -260,14 +193,17 @@ export function SearchHeader({
           />
         )}
 
-        <SegmentedControl
-          ariaLabel="Mode tampilan"
-          value={viewMode}
-          options={VIEW_MODE_OPTIONS}
-          onChange={onChangeViewMode}
-          size="sm"
-        />
+        {showViewMode && (
+          <SegmentedControl
+            ariaLabel="Mode tampilan"
+            value={viewMode}
+            options={VIEW_MODE_OPTIONS}
+            onChange={onChangeViewMode}
+            size="sm"
+          />
+        )}
       </div>
+      )}
 
       <div className={isDetailed ? 'text-left' : 'text-center'}>
         <h1 className="text-xl font-semibold tracking-[-0.02em] text-zinc-950">
@@ -297,32 +233,6 @@ export function SearchHeader({
           </div>
 
           <div className="flex items-center gap-2">
-            {isDetailed && isFacebook && (
-              <div className="animate-panel-in flex items-center gap-2">
-                <SelectMenu
-                  ariaLabel="Jumlah video yang dicek"
-                  value={limit}
-                  options={LIMIT_OPTIONS}
-                  onChange={setLimit}
-                  size="lg"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowOptions((v) => !v)}
-                  aria-expanded={showOptions}
-                  className={`inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-xs font-medium transition-all duration-200 active:scale-[0.98] ${
-                    showOptions
-                      ? 'glass-pill text-zinc-950'
-                      : 'glass-surface text-zinc-600 hover:bg-white/75 hover:text-zinc-950'
-                  }`}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Opsi
-                </button>
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={submitDisabled}
@@ -351,65 +261,13 @@ export function SearchHeader({
         <div className={fadeStageCls}>
           <RateLimitBar
             platform={displayedPlatform}
-            status={rateLimit}
-            isSimulated={isSimulated}
+            status={showsRateLimit ? rateLimit : undefined}
+            isSimulated={false}
             isDetailed={isDetailed}
             cooldownSec={cooldownSeconds}
             resetSec={resetSeconds}
           />
         </div>
-
-        {isFacebook && (
-          <div
-            className={`ease-smooth relative z-20 grid transition-[grid-template-rows,opacity,margin] duration-300 ${
-              isDetailed && showOptions
-                ? 'mt-2.5 grid-rows-[1fr] opacity-100'
-                : 'pointer-events-none mt-0 grid-rows-[0fr] opacity-0'
-            }`}
-          >
-            <div className={optionsOverflow ? 'overflow-visible' : 'overflow-hidden'}>
-              <div className="glass-card flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-3xl px-5 py-3.5 text-xs text-zinc-700">
-                {allowMockMode ? (
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-zinc-500">Sumber Data:</span>
-                    <SegmentedControl
-                      ariaLabel="Sumber Data"
-                      value={mode}
-                      options={sourceOptions}
-                      onChange={setMode}
-                      size="xs"
-                    />
-                    {!hasApifyToken && (
-                      <span className="text-[11px] text-zinc-400">(Token belum dipasang)</span>
-                    )}
-                  </div>
-                ) : (
-                  !hasApifyToken && (
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-zinc-500">Sumber Data:</span>
-                      <span className="text-[11px] text-amber-700">
-                        Token Apify belum terpasang di server
-                      </span>
-                    </div>
-                  )
-                )}
-
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={enrichFb}
-                    onChange={(e) => setEnrichFb(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-zinc-300 text-[#007AFF] accent-[#007AFF]"
-                  />
-                  <span>
-                    Cek detail Reels Facebook{' '}
-                    <span className="text-zinc-400">(jika views disembunyikan)</span>
-                  </span>
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
 
         {localError && (
           <p className="animate-panel-in mt-2 text-xs font-medium text-rose-600">{localError}</p>

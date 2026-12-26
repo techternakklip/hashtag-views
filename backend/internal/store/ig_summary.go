@@ -88,7 +88,10 @@ func (r *Repository) igVideos(ctx context.Context, hashtag string, opts domain.V
 			LastFetchedAt: igRFC3339(fetchedAt),
 		})
 	}
+	return sortAndLimitVideos(rows, opts), nil
+}
 
+func sortAndLimitVideos(rows []domain.VideoViewRow, opts domain.VideoQueryOptions) []domain.VideoViewRow {
 	nullsLast := func(a, b domain.VideoViewRow) (bool, bool) {
 		if (a.ViewsCount == nil) != (b.ViewsCount == nil) {
 			return a.ViewsCount != nil, true
@@ -125,7 +128,7 @@ func (r *Repository) igVideos(ctx context.Context, hashtag string, opts domain.V
 	if !opts.All && len(rows) > limit {
 		rows = rows[:limit]
 	}
-	return rows, nil
+	return rows
 }
 
 func (r *Repository) igTrackedHashtags(ctx context.Context) ([]domain.TrackedHashtag, error) {

@@ -37,7 +37,7 @@ function mockServer(routes: Routes, platforms: Platform[] = ['instagram']) {
     const response = routes(path, init);
     if (response) return response;
     if (path === '/api/health') {
-      return json({ status: 'ok', enabledPlatforms: platforms, hasApifyToken: false });
+      return json({ status: 'ok', enabledPlatforms: platforms });
     }
     if (path.startsWith('/api/hashtags?')) return json({ hashtags: [] });
     if (path === runsPath && init?.method !== 'POST') return json({ runs: [] });
@@ -131,11 +131,16 @@ describe('Instagram in the dashboard', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(IG_POLL_MS); });
     expect(screen.getByText('Perkiraan total views #starwars')).toBeTruthy();
     expect(screen.getByText('Run #starwars selesai')).toBeTruthy();
+    expect(screen.getByText('2 dari 3 Reels terbaca').getAttribute('title')).toBe('Belum terbaca: 1 akun privat');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lengkap' }));
     const filter = screen.getByRole('combobox', { name: 'Status Reel' });
+    const list = filter.closest('details')!;
+    expect(list.open).toBe(false);
+    expect(screen.queryByText('0 views')).toBeNull();
+    list.open = true;
+    fireEvent(list, new Event('toggle'));
     expect(screen.getByText('0 views')).toBeTruthy();
-    expect(screen.getByText(/masih dihitung memakai views/)).toBeTruthy();
+    expect(screen.queryByText(/masih dihitung memakai views/)).toBeNull();
     fireEvent.change(filter, { target: { value: 'private' } });
     expect(screen.getByText('Views belum terbaca')).toBeTruthy();
     expect(screen.getByRole('link', { name: '@private_creator' }).getAttribute('href'))
@@ -146,6 +151,8 @@ describe('Instagram in the dashboard', () => {
     expect(within(history).getByText('sebagian')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Unduh CSV' }).getAttribute('href'))
       .toBe('/api/hashtags/starwars/export?format=csv&platform=instagram');
+    expect(screen.getByRole('link', { name: 'Unduh Excel' }).getAttribute('href'))
+      .toBe('/api/hashtags/starwars/export?format=xlsx&platform=instagram');
     expect(fetch.mock.calls.find(([path, init]) => path === runsPath && init?.method === 'POST')?.[1]?.body)
       .toBe(JSON.stringify({ hashtag: 'StarWars' }));
     expect(fetch.mock.calls.some(([path]) => path === '/api/runs' || /\/summary\?|\/videos\?/.test(path))).toBe(false);
@@ -321,23 +328,29 @@ describe('Instagram in the dashboard', () => {
     expect(overviewReads).toBe(2);
   });
 
-  it('keeps the Facebook and TikTok submissions on their existing routes', async () => {
-    const fetch = mockServer((path) => {
-      if (path === '/api/runs') return json({ error: 'Facebook response' }, 503);
+  it('sends Facebook to its own engine and keeps TikTok on its route', async () => {
+    const fetch = mockServer((path, init) => {
+      if (path === '/api/facebook/runs' && init?.method === 'POST') return json({ error: 'Facebook response' }, 503);
+      if (path === '/api/facebook/runs') return json({ runs: [] });
       if (path === '/api/tiktok/fetch') return json({ error: 'TikTok response' }, 503);
     }, ['instagram', 'facebook', 'tiktok']);
 
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Lengkap' }));
-    expect(screen.getByRole('tab', { name: 'Instagram Beta' })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'Instagram Beta' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lengkap' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Opsi' })).toBeNull();
+    expect(screen.getByRole('main').className).toContain('max-w-xl');
     fireEvent.click(screen.getByRole('tab', { name: /Facebook/ }));
     await submit('Facebook');
     expect(await screen.findByText('Facebook response')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Lengkap' })).toBeNull();
+    expect(screen.getByRole('main').className).toContain('max-w-xl');
     fireEvent.click(screen.getByRole('tab', { name: /TikTok/ }));
+    expect(await screen.findByRole('button', { name: 'Lengkap' })).toBeTruthy();
     await submit('TikTok');
     expect(await screen.findByText('TikTok response')).toBeTruthy();
     expect(fetch.mock.calls.some(([path, init]) => path === runsPath && init?.method === 'POST')).toBe(false);
+    expect(fetch.mock.calls.some(([path]) => path === '/api/runs')).toBe(false);
   });
 
   it('keeps Instagram selected when an earlier TikTok request finishes', async () => {

@@ -8,26 +8,21 @@ import (
 	"testing"
 )
 
-func TestCLIFetchWorkflow(t *testing.T) {
-	tmp := t.TempDir()
-	dbPath := filepath.Join(tmp, "cli.db")
-	t.Setenv("DB_PATH", dbPath)
-
-	var stdout, stderr bytes.Buffer
-
-	if err := Run([]string{"fetch", "--hashtag", "#GTA", "--platforms", "fb", "--limit", "10", "--mock"}, &stdout, &stderr); err != nil {
-		t.Fatalf("fetch run 1 failed: %v (stderr=%s)", err, stderr.String())
-	}
-	if !strings.Contains(stdout.String(), "RINGKASAN TOTAL REAL VIEWS: #gta") {
-		t.Fatalf("expected summary output, got: %s", stdout.String())
-	}
-
-	stdout.Reset()
-	if err := Run([]string{"fetch", "--hashtag", "gta", "--platforms", "fb", "--limit", "10", "--mock"}, &stdout, &stderr); err != nil {
-		t.Fatalf("fetch run 2 failed: %v", err)
-	}
-	if !strings.Contains(stdout.String(), "Delta vs Run Lalu : +654.090 views (+2 video baru)") {
-		t.Fatalf("expected formatted delta in run 2 output, got: %s", stdout.String())
+func TestCLIFetchReportAndExportAreGone(t *testing.T) {
+	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "cli.db"))
+	for _, args := range [][]string{
+		{"fetch", "--hashtag", "#GTA", "--platforms", "fb", "--limit", "10", "--mock"},
+		{"report", "--hashtag", "gta"},
+		{"export", "--hashtag", "gta", "--format", "csv"},
+	} {
+		var stdout, stderr bytes.Buffer
+		err := Run(args, &stdout, &stderr)
+		if err == nil || !strings.Contains(err.Error(), "subcommand tidak dikenal") {
+			t.Errorf("%s: error = %v, want an unknown subcommand (use the dashboard export)", args[0], err)
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("%s printed %q, want nothing", args[0], stdout.String())
+		}
 	}
 }
 

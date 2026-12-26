@@ -24,7 +24,7 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	run1, err := repo.CreateRun(ctx, domain.RunOptions{
 		Hashtag:   "gta",
-		Platforms: []domain.Platform{domain.PlatformFacebook},
+		Platforms: []domain.Platform{domain.PlatformTikTok},
 		Limit:     10,
 		Mode:      domain.ModeMock,
 	})
@@ -34,10 +34,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	batch1 := []domain.NormalizedVideo{
 		{
-			Platform:    domain.PlatformFacebook,
-			VideoID:     "fb_10",
+			Platform:    domain.PlatformTikTok,
+			VideoID:     "tt_10",
 			Hashtag:     "gta",
-			Permalink:   "https://www.facebook.com/reel/fb_10/",
+			Permalink:   "https://www.tiktok.com/video/tt_10/",
 			AuthorName:  "gamer1",
 			Caption:     "First GTA clip #gta",
 			MediaType:   "reel",
@@ -47,23 +47,23 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 			LikesCount:  int64Ptr(50),
 		},
 		{
-			Platform:    domain.PlatformFacebook,
-			VideoID:     "fb_1",
+			Platform:    domain.PlatformTikTok,
+			VideoID:     "tt_1",
 			Hashtag:     "gta",
-			Permalink:   "https://www.facebook.com/reel/fb_1/",
-			AuthorName:  "FB Gamer",
-			Caption:     "FB reel #gta",
+			Permalink:   "https://www.tiktok.com/video/tt_1/",
+			AuthorName:  "TT Gamer",
+			Caption:     "TikTok clip #gta",
 			MediaType:   "reel",
 			PublishedAt: "2026-11-18T11:00:00Z",
 			ViewsCount:  int64Ptr(500),
 			ViewsSource: "playCount",
 		},
 		{
-			Platform:    domain.PlatformFacebook,
-			VideoID:     "fb_2",
+			Platform:    domain.PlatformTikTok,
+			VideoID:     "tt_2",
 			Hashtag:     "gta",
-			Permalink:   "https://www.facebook.com/watch/?v=fb_2",
-			AuthorName:  "FB Feed Page",
+			Permalink:   "https://www.tiktok.com/video/tt_2",
+			AuthorName:  "TT Page",
 			Caption:     "Feed video without public views #gta",
 			MediaType:   "video",
 			PublishedAt: "2026-11-18T12:00:00Z",
@@ -98,7 +98,7 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	run2, err := repo.CreateRun(ctx, domain.RunOptions{
 		Hashtag:   "gta",
-		Platforms: []domain.Platform{domain.PlatformFacebook},
+		Platforms: []domain.Platform{domain.PlatformTikTok},
 		Limit:     10,
 		Mode:      domain.ModeMock,
 	})
@@ -108,10 +108,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 
 	batch2 := []domain.NormalizedVideo{
 		{
-			Platform:    domain.PlatformFacebook,
-			VideoID:     "fb_10",
+			Platform:    domain.PlatformTikTok,
+			VideoID:     "tt_10",
 			Hashtag:     "gta",
-			Permalink:   "https://www.facebook.com/reel/fb_10/",
+			Permalink:   "https://www.tiktok.com/video/tt_10/",
 			AuthorName:  "gamer1",
 			Caption:     "First GTA clip #gta",
 			MediaType:   "reel",
@@ -120,10 +120,10 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 			ViewsSource: "videoPlayCount",
 		},
 		{
-			Platform:    domain.PlatformFacebook,
-			VideoID:     "fb_11",
+			Platform:    domain.PlatformTikTok,
+			VideoID:     "tt_11",
 			Hashtag:     "gta",
-			Permalink:   "https://www.facebook.com/reel/fb_11/",
+			Permalink:   "https://www.tiktok.com/video/tt_11/",
 			AuthorName:  "gamer2",
 			Caption:     "Second GTA clip #gta",
 			MediaType:   "reel",
@@ -132,12 +132,12 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 			ViewsSource: "videoPlayCount",
 		},
 		{
-			Platform:    domain.PlatformFacebook,
-			VideoID:     "fb_1",
+			Platform:    domain.PlatformTikTok,
+			VideoID:     "tt_1",
 			Hashtag:     "gta",
-			Permalink:   "https://www.facebook.com/reel/fb_1/",
-			AuthorName:  "FB Gamer",
-			Caption:     "FB reel #gta",
+			Permalink:   "https://www.tiktok.com/video/tt_1/",
+			AuthorName:  "TT Gamer",
+			Caption:     "TikTok clip #gta",
 			MediaType:   "reel",
 			PublishedAt: "2026-11-18T11:00:00Z",
 			ViewsCount:  int64Ptr(500),
@@ -175,20 +175,19 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 		t.Fatalf("got DeltaVideos=%v, want 1", sum2.DeltaVideos)
 	}
 
-	fbStats := sum2.Platforms[domain.PlatformFacebook]
-	if fbStats.TotalViews != 2500 || fbStats.TotalVideos != 4 {
-		t.Fatalf("unexpected FB breakdown: %+v", fbStats)
+	ttStats := sum2.Platforms[domain.PlatformTikTok]
+	if ttStats.TotalViews != 2500 || ttStats.TotalVideos != 4 {
+		t.Fatalf("unexpected TikTok breakdown: %+v", ttStats)
 	}
 
-	fbVideos, err := repo.ListHashtagVideos(ctx, "gta", domain.VideoQueryOptions{
-		Platform: "facebook",
-		Sort:     "views_desc",
+	videos, err := repo.ListHashtagVideos(ctx, "gta", domain.VideoQueryOptions{
+		Sort: "views_desc",
 	})
 	if err != nil {
 		t.Fatalf("ListHashtagVideos failed: %v", err)
 	}
-	if len(fbVideos) != 4 || fbVideos[0].VideoID != "fb_10" || fbVideos[3].ViewsCount != nil {
-		t.Fatalf("unexpected FB videos ordering: %+v", fbVideos)
+	if len(videos) != 4 || videos[0].VideoID != "tt_10" || videos[3].ViewsCount != nil {
+		t.Fatalf("unexpected videos ordering: %+v", videos)
 	}
 
 	tracked, err := repo.ListTrackedHashtags(ctx)
@@ -198,16 +197,73 @@ func TestRepositoryDeduplicationAndDelta(t *testing.T) {
 	if len(tracked) != 1 || tracked[0].GrandTotalViews != 2500 || tracked[0].TotalVideos != 4 {
 		t.Fatalf("unexpected tracked hashtags: %+v", tracked)
 	}
+}
 
-	fbOnly, err := repo.GetHashtagSummaryByPlatform(ctx, "gta", domain.PlatformFacebook)
+func TestArchivedFacebookRowsAreLeftOutOfTheAllPlatformViewLikeInstagram(t *testing.T) {
+	db, err := OpenSQLite(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
-		t.Fatalf("GetHashtagSummaryByPlatform(fb) failed: %v", err)
+		t.Fatal(err)
 	}
-	if fbOnly.GrandTotalViews != 2500 || fbOnly.TotalVideos != 4 || fbOnly.VideosMissingViews != 1 {
-		t.Fatalf("unexpected FB-only summary: %+v", fbOnly)
+	defer db.Close()
+	repo := NewRepository(db)
+	ctx := context.Background()
+
+	saveTag := func(tag string, platforms []domain.Platform, videos ...domain.NormalizedVideo) {
+		t.Helper()
+		run, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: tag, Platforms: platforms, Limit: 10, Mode: domain.ModeMock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.SaveVideosAndSnapshots(ctx, run.ID, tag, videos); err != nil {
+			t.Fatal(err)
+		}
+		if err := repo.FinalizeRun(ctx, run.ID, RunCompletionUpdate{Status: domain.StatusCompleted, VideoItemsCount: len(videos)}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if fbOnly.DeltaViews == nil || *fbOnly.DeltaViews != 1000 || fbOnly.DeltaVideos == nil || *fbOnly.DeltaVideos != 1 {
-		t.Fatalf("unexpected FB-only delta: views=%v videos=%v", fbOnly.DeltaViews, fbOnly.DeltaVideos)
+	save := func(platforms []domain.Platform, videos ...domain.NormalizedVideo) {
+		t.Helper()
+		saveTag("gta", platforms, videos...)
+	}
+	video := func(p domain.Platform, id string, views int64) domain.NormalizedVideo {
+		return domain.NormalizedVideo{Platform: p, VideoID: id, Hashtag: "gta", Permalink: "https://example.com/" + id, ViewsCount: int64Ptr(views)}
+	}
+
+	save([]domain.Platform{domain.PlatformFacebook}, video(domain.PlatformFacebook, "fb_old", 9000))
+	save([]domain.Platform{domain.PlatformInstagram, domain.PlatformFacebook}, video(domain.PlatformInstagram, "ig_old", 8000), video(domain.PlatformFacebook, "fb_old2", 7000))
+	save([]domain.Platform{domain.PlatformFacebook, domain.PlatformTikTok}, video(domain.PlatformFacebook, "fb_mixed", 6000), video(domain.PlatformTikTok, "tt_1", 300))
+
+	sum, err := repo.GetHashtagSummary(ctx, "gta")
+	if err != nil || sum.GrandTotalViews != 300 || sum.TotalVideos != 1 || sum.Platforms[domain.PlatformFacebook].TotalViews != 0 {
+		t.Errorf("all-platform summary = %+v, err %v; want only tt_1, no archived Facebook or Instagram rows", sum, err)
+	}
+	if len(sum.RunHistory) != 1 || sum.DeltaViews != nil {
+		t.Errorf("run history = %+v, delta %v; want only the run that has TikTok, so no delta", sum.RunHistory, sum.DeltaViews)
+	}
+	videos, err := repo.ListHashtagVideos(ctx, "gta", domain.VideoQueryOptions{})
+	if err != nil || len(videos) != 1 || videos[0].VideoID != "tt_1" {
+		t.Errorf("all-platform videos = %+v, err %v; want tt_1 only", videos, err)
+	}
+	tracked, err := repo.ListTrackedHashtags(ctx)
+	if err != nil || len(tracked) != 1 || tracked[0].GrandTotalViews != 300 || tracked[0].FacebookViews != 0 {
+		t.Errorf("tracked = %+v, err %v; want #gta with 300 and no Facebook views", tracked, err)
+	}
+	if n, err := repo.CountSuccessfulRuns(ctx, "gta"); err != nil || n != 1 {
+		t.Errorf("successful runs = %d, err %v; want 1: Facebook-only and Instagram+Facebook runs are archived", n, err)
+	}
+
+	save([]domain.Platform{domain.PlatformFacebook, domain.PlatformTikTok}, video(domain.PlatformFacebook, "fb_mixed", 6500), video(domain.PlatformTikTok, "tt_1", 400))
+	sum, err = repo.GetHashtagSummary(ctx, "gta")
+	if err != nil || sum.GrandTotalViews != 400 || sum.DeltaViews == nil || *sum.DeltaViews != 100 || *sum.DeltaVideos != 0 {
+		t.Errorf("summary after a second TikTok run = %+v, err %v; want 400 with a delta of +100 from tt_1 only", sum, err)
+	}
+
+	smoke := video(domain.PlatformFacebook, "fb_smoke", 690000)
+	smoke.Hashtag = "smokefb"
+	saveTag("smokefb", []domain.Platform{domain.PlatformFacebook}, smoke)
+	tracked, err = repo.ListTrackedHashtags(ctx)
+	if err != nil || len(tracked) != 1 || tracked[0].Hashtag != "gta" {
+		t.Errorf("tracked = %+v, err %v; want #gta only, not #smokefb that has only archived Facebook rows", tracked, err)
 	}
 }
 

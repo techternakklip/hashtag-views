@@ -30,3 +30,9 @@ instagram-session
 instagram-session*.tmp
 probe-responses/
 probe-unrecognized-*.txt
+
+# Facebook session and probe dumps (they sit next to DB_PATH too)
+facebook-session
+facebook-session*.tmp
+fb-probe-responses/
+fb-probe-unrecognized-*.txt

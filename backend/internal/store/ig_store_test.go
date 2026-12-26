@@ -208,13 +208,14 @@ func TestIGRequestCountSinceSkipsOlderRowsAndANoResponseRowHasNoStatus(t *testin
 func TestIGArchivedApifyInstagramRowsAreNotShownAndInstagramReadsTheNewTables(t *testing.T) {
 	repo, _ := openIGRepo(t)
 	ctx := context.Background()
-	old, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: "cars", Platforms: []domain.Platform{domain.PlatformFacebook}, Limit: 10, Mode: domain.ModeMock})
+	old, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: "cars", Platforms: []domain.Platform{domain.PlatformFacebook, domain.PlatformTikTok}, Limit: 10, Mode: domain.ModeMock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.SaveVideosAndSnapshots(ctx, old.ID, "cars", []domain.NormalizedVideo{
 		{Platform: domain.PlatformInstagram, VideoID: "apify_ig", Hashtag: "cars", Permalink: "https://www.instagram.com/reel/apify_ig/", ViewsCount: igViews(9999)},
 		{Platform: domain.PlatformFacebook, VideoID: "fb_1", Hashtag: "cars", Permalink: "https://www.facebook.com/reel/fb_1/", ViewsCount: igViews(500)},
+		{Platform: domain.PlatformTikTok, VideoID: "tt_1", Hashtag: "cars", Permalink: "https://www.tiktok.com/video/tt_1", ViewsCount: igViews(300)},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -223,12 +224,12 @@ func TestIGArchivedApifyInstagramRowsAreNotShownAndInstagramReadsTheNewTables(t 
 	finishIGRun(t, repo, run, 100)
 
 	all, err := repo.GetHashtagSummary(ctx, "cars")
-	if err != nil || all.GrandTotalViews != 500 || all.TotalVideos != 1 {
-		t.Errorf("all-platform summary = %+v, err %v; want only the Facebook video, not the archived Instagram one", all, err)
+	if err != nil || all.GrandTotalViews != 300 || all.TotalVideos != 1 {
+		t.Errorf("all-platform summary = %+v, err %v; want only the TikTok video, not the archived Instagram or Facebook ones", all, err)
 	}
 	videos, _ := repo.ListHashtagVideos(ctx, "cars", domain.VideoQueryOptions{})
-	if len(videos) != 1 || videos[0].VideoID != "fb_1" {
-		t.Errorf("all-platform videos = %+v, want fb_1 only", videos)
+	if len(videos) != 1 || videos[0].VideoID != "tt_1" {
+		t.Errorf("all-platform videos = %+v, want tt_1 only", videos)
 	}
 
 	ig, err := repo.GetHashtagSummaryByPlatform(ctx, "cars", domain.PlatformInstagram)

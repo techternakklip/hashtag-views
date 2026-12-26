@@ -231,9 +231,6 @@ type WebClient struct {
 
 	saveMu sync.Mutex
 
-	// The account's block latch: every block bumps blockGen. A run made
-	// before the latest block sends nothing more, so no other request reaches
-	// the blocked account while the runner stops the runs.
 	blockMu   sync.Mutex
 	blockGen  int64
 	blockedBy BlockedError
@@ -266,9 +263,6 @@ func NewWebClient(cfg WebConfig, cookie SessionCookie, log RequestLog) *WebClien
 	}
 }
 
-// takeSlot waits for one of the run's own request slots: each run sends at
-// most pacing.concurrency requests at once, so with 3 runs at once up to
-// 3 × concurrency requests can be in flight on the account.
 func (p *WebProvider) takeSlot(ctx context.Context) error {
 	select {
 	case p.slots <- struct{}{}:
@@ -316,7 +310,6 @@ func (c *WebClient) blockGeneration() int64 {
 	return c.blockGen
 }
 
-// blockedSince reports the latest block if one came after the run was made.
 func (c *WebClient) blockedSince(gen int64) error {
 	c.blockMu.Lock()
 	defer c.blockMu.Unlock()
@@ -377,9 +370,6 @@ func (c *WebClient) NewRun() *WebProvider {
 	}
 }
 
-// newSearchSessionID makes a random UUID (version 4) for one run's search, as
-// the browser makes one per search: parallel runs never share a search session
-// and no fixed ID marks every request.
 func newSearchSessionID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
@@ -489,11 +479,7 @@ func fetch[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, build 
 		var zero T
 		return zero, err
 	}
-	value, retry, err = attempt(ctx, p, endpoint, build, parse)
-	if retry {
-		var zero T
-		return zero, ErrUnreachable
-	}
+	value, _, err = attempt(ctx, p, endpoint, build, parse)
 	return value, err
 }
 
@@ -549,7 +535,7 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 		sendErr, retryable = ErrUnreachable, true
 	case status >= 500:
 		record.Outcome = OutcomeServerError
-		sendErr, retryable = ErrUnreachable, true
+		sendErr, retryable = ErrServerError, true
 	}
 	if sendErr != nil {
 		if logErr := c.record(ctx, record); logErr != nil {
@@ -563,7 +549,6 @@ func attempt[T any](ctx context.Context, p *WebProvider, endpoint Endpoint, buil
 		c.keepNewerCookies(setCookies)
 	}
 	if blocked, ok := errors.AsType[*BlockedError](err); ok && blocked.Reason.IsBlock() {
-		// Before the deferred freeSlot, so no waiting worker sends first.
 		c.tripBlock(blocked)
 	}
 	record.Outcome, record.Detail = outcomeOf(err)
@@ -624,7 +609,6 @@ func classify[T any](endpoint Endpoint, status int, location string, body []byte
 	case status == http.StatusUnauthorized:
 		return zero, &BlockedError{Endpoint: endpoint, Reason: igdomain.StopLoginRequired}
 	}
-	// Meta's "for (;;);{...}" errors come with a 2xx or with a 4xx.
 	if blocked := metaFailureIn(endpoint, body); blocked != nil {
 		return zero, blocked
 	}

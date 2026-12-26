@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronDown, Download, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, Download, RefreshCw } from 'lucide-react';
 import type { HashtagSummary, Platform } from '../types';
 import { getExportUrl } from '../api/client';
 import {
@@ -18,9 +18,6 @@ interface ResultSummaryProps {
   activePlatform: Platform;
   viewMode: ViewMode;
   summary: HashtagSummary;
-  topVideoViews: number | null;
-  showSimpleVideos: boolean;
-  onToggleSimpleVideos: () => void;
   isRefreshing?: boolean;
   isCoolingDown?: boolean;
   onRefreshTikTok?: (hashtag: string) => void;
@@ -30,9 +27,6 @@ export function ResultSummary({
   activePlatform,
   viewMode,
   summary,
-  topVideoViews,
-  showSimpleVideos,
-  onToggleSimpleVideos,
   isRefreshing = false,
   isCoolingDown = false,
   onRefreshTikTok,
@@ -40,12 +34,11 @@ export function ResultSummary({
   const baseActionCls =
     'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50';
   const platformLabel = formatPlatformLabel(activePlatform);
-  const isAggregate = Boolean(summary.isAggregateOnly);
   const isHugeViews = summary.grandTotalViews >= 10_000_000_000;
 
   const actionButtons = (
     <div className="flex items-center gap-2">
-      {isAggregate && onRefreshTikTok && (
+      {onRefreshTikTok && (
         <button
           type="button"
           onClick={() => onRefreshTikTok(summary.hashtag)}
@@ -59,7 +52,7 @@ export function ResultSummary({
         </button>
       )}
       <a
-        href={getExportUrl(summary.hashtag, 'csv', activePlatform)}
+        href={getExportUrl(summary.hashtag, 'xlsx', activePlatform)}
         className={`glass-button-excel text-emerald-800 ${baseActionCls}`}
       >
         <Download className="h-3.5 w-3.5 text-emerald-700" />
@@ -95,45 +88,17 @@ export function ResultSummary({
             <strong className="font-semibold text-zinc-950 tabular-nums">
               {formatNumber(summary.totalVideos)} video
             </strong>
-            {isAggregate && (
-              <span className="text-zinc-500">
-                {' '}
-                ({formatCompactLong(summary.totalVideos)} video)
-              </span>
-            )}
-            {!isAggregate && summary.videosMissingViews > 0 && (
-              <span className="text-zinc-500">
-                {' '}
-                ({summary.videosMissingViews} tidak menampilkan views)
-              </span>
-            )}
+            <span className="text-zinc-500">
+              {' '}
+              ({formatCompactLong(summary.totalVideos)} video)
+            </span>
           </p>
         </div>
 
         <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 px-6 pb-5 pt-1 text-xs">
-          {isAggregate ? (
-            <span className="text-zinc-500">
-              Data per {formatDateTime(summary.lastUpdatedAt)}
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleSimpleVideos}
-              aria-expanded={showSimpleVideos}
-              className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-zinc-700 transition-colors duration-200 hover:text-[#007AFF]"
-            >
-              <span>
-                {showSimpleVideos
-                  ? 'Sembunyikan rincian'
-                  : `Lihat rincian (${summary.totalVideos} video)`}
-              </span>
-              <ChevronDown
-                className={`ease-smooth h-3.5 w-3.5 transition-transform duration-300 ${
-                  showSimpleVideos ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          )}
+          <span className="text-zinc-500">
+            Data per {formatDateTime(summary.lastUpdatedAt)}
+          </span>
 
           {actionButtons}
         </div>
@@ -202,38 +167,18 @@ export function ResultSummary({
 
         <div className="p-6">
           <p className="text-xs font-medium text-zinc-500">
-            {isAggregate ? 'Total Video' : 'Total Video Ditemukan'}
+            Total Video
           </p>
           <p className="mt-2 tabular-nums text-3xl font-semibold tracking-tight text-zinc-950">
             <AnimatedNumber value={summary.totalVideos} durationMs={320} />
           </p>
           <p className="mt-2 tabular-nums text-xs text-zinc-600">
-            {isAggregate ? (
-              <>
-                {formatCompactLong(summary.totalVideos)} video
-                {summary.deltaVideos !== null && summary.deltaVideos > 0 && (
-                  <span className="text-emerald-700">
-                    {' '}
-                    · +{formatNumber(summary.deltaVideos)} baru
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                {formatNumber(summary.videosWithViews)} punya views
-                {summary.videosMissingViews > 0 && (
-                  <span className="text-amber-700">
-                    {' '}
-                    · {summary.videosMissingViews} disembunyikan
-                  </span>
-                )}
-                {summary.deltaVideos !== null && summary.deltaVideos > 0 && (
-                  <span className="text-emerald-700">
-                    {' '}
-                    · +{formatNumber(summary.deltaVideos)} baru
-                  </span>
-                )}
-              </>
+            {formatCompactLong(summary.totalVideos)} video
+            {summary.deltaVideos !== null && summary.deltaVideos > 0 && (
+              <span className="text-emerald-700">
+                {' '}
+                · +{formatNumber(summary.deltaVideos)} baru
+              </span>
             )}
           </p>
         </div>
@@ -243,23 +188,11 @@ export function ResultSummary({
           <p className="mt-2 tabular-nums text-3xl font-semibold tracking-tight text-zinc-950">
             <AnimatedNumber value={avgViews} />
           </p>
-          {!isAggregate && (
-            <p className="mt-2 tabular-nums text-xs text-zinc-600">
-              Video tertinggi:{' '}
-              <span className="font-medium text-zinc-900">{formatNumber(topVideoViews)}</span>
-            </p>
-          )}
         </div>
       </div>
 
-      <div
-        className={
-          isAggregate
-            ? 'border-t border-zinc-900/[0.06]'
-            : 'grid grid-cols-1 divide-y divide-zinc-900/[0.06] border-t border-zinc-900/[0.06] md:grid-cols-12 md:divide-x md:divide-y-0'
-        }
-      >
-        <div className={isAggregate ? 'p-5' : 'p-5 md:col-span-6'}>
+      <div className="border-t border-zinc-900/[0.06]">
+        <div className="p-5">
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-zinc-800">Perkembangan Views per Pengecekan</span>
             <span className="text-[11px] text-zinc-500">{completedRuns.length} terakhir</span>
@@ -299,15 +232,6 @@ export function ResultSummary({
           )}
         </div>
 
-        {!isAggregate && (
-          <div className="glass-subbar flex items-center p-5 text-xs leading-relaxed text-zinc-600 md:col-span-6">
-            <span>
-              Angka di atas dihitung dari{' '}
-              <strong className="font-medium text-zinc-800">total views asli</strong> (bukan reach)
-              dari video {platformLabel} yang ditemukan pada hashtag ini.
-            </span>
-          </div>
-        )}
       </div>
     </section>
   );

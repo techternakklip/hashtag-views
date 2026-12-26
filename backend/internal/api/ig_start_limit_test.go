@@ -11,8 +11,6 @@ import (
 	"meta-hashtag-views/internal/store"
 )
 
-// stepClock moves on by step at every read, so the start rate limit never
-// gets in the way of a test that is about something else.
 func stepClock(step time.Duration) func() time.Time {
 	var mu sync.Mutex
 	at := time.Date(2026, 12, 21, 7, 0, 0, 0, time.UTC)

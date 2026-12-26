@@ -98,19 +98,19 @@ type PlatformBreakdown struct {
 }
 
 type HashtagSummary struct {
-	Hashtag            string                       `json:"hashtag"`
-	GrandTotalViews    int64                        `json:"grandTotalViews"`
-	TotalVideos        int                          `json:"totalVideos"`
-	VideosWithViews    int                          `json:"videosWithViews"`
-	VideosMissingViews int                          `json:"videosMissingViews"`
-	DeltaViews         *int64                       `json:"deltaViews"`
-	DeltaVideos        *int                         `json:"deltaVideos"`
-	PreviousRunID      *int64                       `json:"previousRunId,omitempty"`
-	LastUpdatedAt      string                       `json:"lastUpdatedAt"`
+	Hashtag            string                         `json:"hashtag"`
+	GrandTotalViews    int64                          `json:"grandTotalViews"`
+	TotalVideos        int                            `json:"totalVideos"`
+	VideosWithViews    int                            `json:"videosWithViews"`
+	VideosMissingViews int                            `json:"videosMissingViews"`
+	DeltaViews         *int64                         `json:"deltaViews"`
+	DeltaVideos        *int                           `json:"deltaVideos"`
+	PreviousRunID      *int64                         `json:"previousRunId,omitempty"`
+	LastUpdatedAt      string                         `json:"lastUpdatedAt"`
 	Platforms          map[Platform]PlatformBreakdown `json:"platforms"`
-	RunHistory         []RunRecord                  `json:"runHistory"`
-	Disclaimer         string                       `json:"disclaimer"`
-	IsAggregateOnly    bool                         `json:"isAggregateOnly,omitempty"`
+	RunHistory         []RunRecord                    `json:"runHistory"`
+	Disclaimer         string                         `json:"disclaimer"`
+	IsAggregateOnly    bool                           `json:"isAggregateOnly,omitempty"`
 }
 
 type VideoViewRow struct {
@@ -149,6 +149,5 @@ type VideoQueryOptions struct {
 	Search   string
 	Sort     string
 	Limit    int
-	// All returns every video, for an export; Limit is ignored.
-	All bool
+	All      bool
 }

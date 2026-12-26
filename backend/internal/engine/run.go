@@ -261,8 +261,8 @@ func stopReasonFor(err error) (igdomain.StopReason, bool) {
 	switch {
 	case errors.Is(err, instagram.ErrUnreachable):
 		return igdomain.StopUnreachable, true
-	// A canceled context is the server shutting down: what was read is kept,
-	// as when a person stops the run.
+	case errors.Is(err, instagram.ErrServerError):
+		return igdomain.StopServerError, true
 	case errors.Is(err, instagram.ErrStopRequested), errors.Is(err, context.Canceled):
 		return igdomain.StopCancelled, true
 	default:

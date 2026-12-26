@@ -3,10 +3,9 @@ import { formatDateTime, formatNumber } from '../utils/format';
 
 interface RunHistoryProps {
   runs: RunRecord[];
-  showMode?: boolean;
 }
 
-export function RunHistory({ runs, showMode = true }: RunHistoryProps) {
+export function RunHistory({ runs }: RunHistoryProps) {
   if (runs.length === 0) {
     return (
       <div className="py-12 text-center text-xs text-zinc-400">
@@ -22,7 +21,6 @@ export function RunHistory({ runs, showMode = true }: RunHistoryProps) {
           <tr className="glass-subbar border-b border-zinc-900/[0.06] text-[11px] font-medium uppercase tracking-wider text-zinc-500">
             <th className="w-20 py-2.5 pl-6 pr-4">Nomor</th>
             <th className="py-2.5 pr-6">Waktu</th>
-            {showMode && <th className="w-28 px-4 py-2.5">Mode</th>}
             <th className="w-28 px-4 py-2.5">Status</th>
             <th className="w-32 px-4 py-2.5 text-right">Video</th>
             <th className="w-44 py-2.5 pl-4 pr-6 text-right">Total Views</th>
@@ -35,17 +33,6 @@ export function RunHistory({ runs, showMode = true }: RunHistoryProps) {
               <td className="py-3.5 pr-6 whitespace-nowrap font-medium tabular-nums text-zinc-900">
                 {formatDateTime(run.startedAt)}
               </td>
-              {showMode && (
-                <td className="px-4 py-3.5 whitespace-nowrap">
-                  <span className="rounded-full bg-zinc-900/[0.06] px-2 py-0.5 text-[10px] font-medium uppercase text-zinc-700">
-                    {run.mode === 'direct'
-                      ? 'Langsung'
-                      : run.mode === 'mock'
-                        ? 'Simulasi'
-                        : 'Live'}
-                  </span>
-                </td>
-              )}
               <td className="px-4 py-3.5 whitespace-nowrap">
                 <StatusPill status={run.status} title={run.errorMessage} />
               </td>

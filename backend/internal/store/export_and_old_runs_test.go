@@ -52,21 +52,21 @@ func TestAnExportGetsEveryInstagramReelNotTheFirst2000(t *testing.T) {
 func TestAnExportGetsEverySharedPlatformVideoNotTheFirst2000(t *testing.T) {
 	repo := openTestRepo(t)
 	ctx := context.Background()
-	run, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: "big", Platforms: []domain.Platform{domain.PlatformFacebook}, Limit: 10, Mode: domain.ModeMock})
+	run, err := repo.CreateRun(ctx, domain.RunOptions{Hashtag: "big", Platforms: []domain.Platform{domain.PlatformTikTok}, Limit: 10, Mode: domain.ModeMock})
 	if err != nil {
 		t.Fatal(err)
 	}
 	videos := make([]domain.NormalizedVideo, 2001)
 	for i := range videos {
 		views := int64(i)
-		videos[i] = domain.NormalizedVideo{Platform: domain.PlatformFacebook, VideoID: fmt.Sprintf("fb_%d", i), Hashtag: "big",
-			Permalink: fmt.Sprintf("https://www.facebook.com/reel/%d/", i), MediaType: "video", ViewsCount: &views, ViewsSource: "mock"}
+		videos[i] = domain.NormalizedVideo{Platform: domain.PlatformTikTok, VideoID: fmt.Sprintf("tt_%d", i), Hashtag: "big",
+			Permalink: fmt.Sprintf("https://www.tiktok.com/@a/video/%d", i), MediaType: "video", ViewsCount: &views, ViewsSource: "mock"}
 	}
 	if err := repo.SaveVideosAndSnapshots(ctx, run.ID, "big", videos); err != nil {
 		t.Fatal(err)
 	}
 
-	all, err := repo.ListHashtagVideos(ctx, "big", domain.VideoQueryOptions{Platform: "facebook", Sort: "views_desc", All: true})
+	all, err := repo.ListHashtagVideos(ctx, "big", domain.VideoQueryOptions{Platform: "tiktok", Sort: "views_desc", All: true})
 	if err != nil {
 		t.Fatal(err)
 	}

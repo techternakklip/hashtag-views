@@ -82,8 +82,6 @@ func TestAnOwnersReelsTabIsCrawledPastItsFirstPage(t *testing.T) {
 	}
 }
 
-// endlessPrinceTab serves prince's first page again and again, each time with
-// a new cursor, as a tab that never ends. It returns the cursors in order.
 func (w *world) endlessPrinceTab() []string {
 	w.t.Helper()
 	first := endCursorOf(w.t, "profile_clips_page1.json")

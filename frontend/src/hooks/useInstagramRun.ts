@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ApiError,
-  fetchInstagramHashtag,
-  fetchInstagramRun,
-  fetchInstagramRuns,
-  finishInstagramSearch,
-  startInstagramRun,
-  stopInstagramRun,
+  fetchEngineHashtag,
+  fetchEngineRun,
+  fetchEngineRuns,
+  finishEngineSearch,
+  startEngineRun,
+  stopEngineRun,
 } from '../api/client';
-import type { IGRunDetail, IGRunStatus } from '../types';
+import type { EnginePlatform, IGRunDetail, IGRunStatus } from '../types';
+import { formatPlatformLabel } from '../utils/format';
 
 export const IG_POLL_MS = 1500;
 
@@ -22,7 +23,12 @@ function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) => void) {
+export function useInstagramRun(
+  enabled: boolean,
+  onFinished: (hashtag: string) => void,
+  platform: EnginePlatform = 'instagram',
+) {
+  const label = formatPlatformLabel(platform);
   const [status, setStatus] = useState<InstagramRunViewStatus>('idle');
   const [detail, setDetail] = useState<IGRunDetail | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -36,6 +42,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
   const timerRef = useRef<number | null>(null);
   const watchRef = useRef<AbortController | null>(null);
   const startRef = useRef<AbortController | null>(null);
+  const followRef = useRef<AbortController | null>(null);
   const pausedRef = useRef(false);
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
@@ -62,7 +69,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
       const tick = async () => {
         if (controller.signal.aborted) return;
         try {
-          const next = await fetchInstagramRun(runId, controller.signal);
+          const next = await fetchEngineRun(platform, runId, controller.signal);
           if (controller.signal.aborted) return;
           setDetail(next);
           setStatus(next.run.status);
@@ -80,14 +87,19 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
         } catch (err) {
           if (controller.signal.aborted) return;
           release();
-          setErrorMsg(messageOf(err, 'Gagal memantau run Instagram.'));
+          setErrorMsg(messageOf(err, `Gagal memantau run ${label}.`));
           setStatus('error');
         }
       };
       void tick();
     },
-    [clearWatch],
+    [clearWatch, platform, label],
   );
+
+  const cancelFollow = useCallback(() => {
+    followRef.current?.abort();
+    followRef.current = null;
+  }, []);
 
   const monitor = useCallback((runId: number) => {
     setStatus('starting');
@@ -102,6 +114,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
   const start = useCallback(
     async (hashtag: string) => {
       startRef.current?.abort();
+      cancelFollow();
       const controller = new AbortController();
       startRef.current = controller;
       setStarting(true);
@@ -112,7 +125,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
         setErrorMsg('');
       }
       try {
-        const { id } = await startInstagramRun(hashtag, controller.signal);
+        const { id } = await startEngineRun(platform, hashtag, controller.signal);
         if (controller.signal.aborted) return;
         lastHashtagRef.current = hashtag;
         monitor(id);
@@ -120,7 +133,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 409) {
           try {
-            const overview = await fetchInstagramHashtag(hashtag, controller.signal);
+            const overview = await fetchEngineHashtag(platform, hashtag, controller.signal);
             if (controller.signal.aborted) return;
             if (overview.activeRun) {
               lastHashtagRef.current = overview.activeRun.hashtag;
@@ -131,7 +144,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
             if (controller.signal.aborted) return;
           }
         }
-        const message = messageOf(err, 'Gagal memulai run Instagram.');
+        const message = messageOf(err, `Gagal memulai run ${label}.`);
         if (showing) {
           setStartError(message);
           return;
@@ -147,7 +160,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
         }
       }
     },
-    [monitor],
+    [cancelFollow, monitor, platform, label],
   );
 
   const stop = useCallback(async () => {
@@ -156,20 +169,20 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
     setStopStatus('pending');
     setErrorMsg('');
     try {
-      await stopInstagramRun(runId);
+      await stopEngineRun(platform, runId);
     } catch (err) {
       if (runIdRef.current !== runId) return;
       setErrorMsg(messageOf(err, 'Gagal menghentikan run.'));
       setStopStatus('failed');
     }
-  }, []);
+  }, [platform]);
 
   const finishSearch = useCallback(async () => {
     const runId = runIdRef.current;
     if (runId === null) return;
     setFinishSearchState({ status: 'pending' });
     try {
-      await finishInstagramSearch(runId);
+      await finishEngineSearch(platform, runId);
     } catch (err) {
       if (runIdRef.current !== runId) return;
       setFinishSearchState({
@@ -177,7 +190,21 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
         message: messageOf(err, 'Gagal mengakhiri pencarian.'),
       });
     }
-  }, []);
+  }, [platform]);
+
+  const follow = useCallback((hashtag: string) => {
+    cancelFollow();
+    const controller = new AbortController();
+    followRef.current = controller;
+    fetchEngineRuns(platform, controller.signal)
+      .then((runs) => {
+        if (controller.signal.aborted) return;
+        const mine = runs.filter((r) => r.hashtag === hashtag);
+        const active = mine.find((r) => r.status === 'running') ?? mine.find((r) => r.status === 'queued');
+        if (active && active.id !== runIdRef.current) monitor(active.id);
+      })
+      .catch(() => {});
+  }, [cancelFollow, monitor, platform]);
 
   const retry = useCallback(() => {
     const runId = runIdRef.current;
@@ -195,6 +222,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
   }, [start, watch]);
 
   const dismiss = useCallback(() => {
+    cancelFollow();
     clearWatch();
     pausedRef.current = false;
     runIdRef.current = null;
@@ -204,7 +232,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
     setStartError('');
     setStopStatus('idle');
     setFinishSearchState({ status: 'idle' });
-  }, [clearWatch]);
+  }, [cancelFollow, clearWatch]);
 
   const clearStartError = useCallback(() => setStartError(''), []);
 
@@ -221,7 +249,7 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
       return;
     }
     const ac = new AbortController();
-    fetchInstagramRuns(ac.signal)
+    fetchEngineRuns(platform, ac.signal)
       .then((runs) => {
         if (ac.signal.aborted || watchRef.current !== null || startRef.current !== null) return;
         const active =
@@ -230,15 +258,16 @@ export function useInstagramRun(enabled: boolean, onFinished: (hashtag: string) 
       })
       .catch(() => {});
     return () => ac.abort();
-  }, [enabled, clearWatch, monitor, watch]);
+  }, [enabled, clearWatch, monitor, watch, platform]);
 
   useEffect(() => () => {
     startRef.current?.abort();
+    cancelFollow();
     clearWatch();
-  }, [clearWatch]);
+  }, [cancelFollow, clearWatch]);
 
   return {
     status, detail, errorMsg, starting, startError, stopStatus, finishSearchState,
-    start, stop, finishSearch, retry, dismiss, monitor, clearStartError,
+    start, stop, finishSearch, retry, dismiss, monitor, follow, clearStartError,
   };
 }

@@ -28,12 +28,9 @@ func OpenSQLite(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("gagal membuka SQLite: %w", err)
 	}
 
-	// Single connection eliminates SQLITE_BUSY write contention across goroutines in modernc.org/sqlite.
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
 
-	// The driver runs the DSN pragmas on every connection it opens, so a
-	// connection the pool replaces keeps them too.
 	if err := db.Ping(); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("gagal membuka SQLite: %w", err)
@@ -47,7 +44,6 @@ func OpenSQLite(dbPath string) (*sql.DB, error) {
 	return db, nil
 }
 
-// sqliteDSN puts the connection pragmas in the DSN.
 func sqliteDSN(dbPath string) string {
 	pragmas := url.Values{"_pragma": {
 		"busy_timeout(5000)",

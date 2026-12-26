@@ -1,6 +1,7 @@
 package api
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/csv"
@@ -11,19 +12,17 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
-	"meta-hashtag-views/internal/apify"
-	"meta-hashtag-views/internal/config"
 	"meta-hashtag-views/internal/domain"
 	"meta-hashtag-views/internal/ratelimit"
-	"meta-hashtag-views/internal/service"
 	"meta-hashtag-views/internal/store"
 	"meta-hashtag-views/internal/tiktok"
 )
 
-func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
+func TestAPIFacebookScreensReadTheEngineTablesAndApifyIsGone(t *testing.T) {
 	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "api.db"))
 	if err != nil {
 		t.Fatalf("OpenSQLite error: %v", err)
@@ -31,10 +30,8 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 	defer db.Close()
 
 	repo := store.NewRepository(db)
-	runner := service.NewRunner(repo, apify.NewClient(""), config.Config{})
-	defer func() { _ = runner.Shutdown(context.Background()) }()
 
-	router := NewRouter(NewHandler(repo, runner), RouterOptions{
+	router := NewRouter(NewHandler(repo).WithEnabledPlatforms([]string{"facebook"}), RouterOptions{
 		AllowedOrigin: "http://localhost:5173",
 	})
 	srv := httptest.NewServer(router)
@@ -45,43 +42,52 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 		t.Fatalf("GET /api/health failed: %v", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("health status = %d, want 200", resp.StatusCode)
+	var health struct {
+		RateLimits map[string]any `json:"rateLimits"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&health); err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("health = %d %v", resp.StatusCode, err)
+	}
+	if _, ok := health.RateLimits["facebook"]; ok {
+		t.Errorf("rateLimits = %v, want no facebook Apify limit", health.RateLimits)
+	}
+	if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("missing expected security headers: %v", resp.Header)
 	}
 
-	reqBody := bytes.NewBufferString(`{"hashtag":"#GTA","platforms":["facebook"],"limit":10,"mode":"mock","enrichFb":false}`)
-	postResp, err := http.Post(srv.URL+"/api/runs", "application/json", reqBody)
-	if err != nil {
-		t.Fatalf("POST /api/runs failed: %v", err)
-	}
-	defer postResp.Body.Close()
-	if postResp.StatusCode != http.StatusAccepted {
-		t.Fatalf("POST /api/runs status = %d, want 202", postResp.StatusCode)
-	}
-	var created domain.RunRecord
-	if err := json.NewDecoder(postResp.Body).Decode(&created); err != nil {
-		t.Fatalf("decode created run: %v", err)
-	}
-
-	deadline := time.Now().Add(5 * time.Second)
-	var finalRun domain.RunRecord
-	for time.Now().Before(deadline) {
-		r, err := http.Get(srv.URL + "/api/runs/" + strconv.FormatInt(created.ID, 10))
+	for _, path := range []string{"/api/runs", "/api/runs/1"} {
+		postResp, err := http.Post(srv.URL+path, "application/json", bytes.NewBufferString(`{"hashtag":"gta","platforms":["facebook"]}`))
 		if err != nil {
-			t.Fatalf("GET /api/runs/{id} failed: %v", err)
+			t.Fatalf("POST %s failed: %v", path, err)
 		}
-		_ = json.NewDecoder(r.Body).Decode(&finalRun)
-		r.Body.Close()
-		if finalRun.Status == domain.StatusCompleted || finalRun.Status == domain.StatusFailed {
-			break
+		postResp.Body.Close()
+		if postResp.StatusCode != http.StatusNotFound && postResp.StatusCode != http.StatusMethodNotAllowed {
+			t.Errorf("POST %s = %d, want 404 or 405: the Apify routes are removed", path, postResp.StatusCode)
 		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if finalRun.Status != domain.StatusCompleted {
-		t.Fatalf("expected run completed, got %+v", finalRun)
 	}
 
-	sumResp, err := http.Get(srv.URL + "/api/hashtags/gta/summary")
+	ctx := context.Background()
+	views := func(n int64) *int64 { return &n }
+	runID, _, err := repo.FBCreateRun(ctx, "gta", 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := func(id string, n *int64, label, status string) store.FBSnapshotRow {
+		return store.FBSnapshotRow{
+			RunID: runID, Hashtag: "gta", VideoID: id, OwnerID: "1", OwnerName: "Page " + id,
+			Caption: "#gta", PostedAt: 900, Permalink: "https://www.facebook.com/reel/" + id + "/",
+			PlayCount: n, PlayCountLabel: label, Status: status, Source: "search", CreatedAt: 1100,
+		}
+	}
+	if err := repo.FBFinishRunWithSnapshots(ctx, runID, store.FBRunEnd{Status: "succeeded", FinishedAt: 1200}, []store.FBSnapshotRow{
+		snap("v1", views(229000), "229K", "counted"),
+		snap("v2", views(1500000), "1.5M", "counted"),
+		snap("v3", nil, "", "not_found"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	sumResp, err := http.Get(srv.URL + "/api/hashtags/gta/summary?platform=facebook")
 	if err != nil {
 		t.Fatalf("GET summary failed: %v", err)
 	}
@@ -90,7 +96,8 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 	if err := json.NewDecoder(sumResp.Body).Decode(&summary); err != nil {
 		t.Fatalf("decode summary: %v", err)
 	}
-	if summary.GrandTotalViews <= 0 || summary.TotalVideos != 6 || summary.VideosMissingViews != 1 {
+	if summary.GrandTotalViews != 1729000 || summary.TotalVideos != 3 || summary.VideosMissingViews != 1 ||
+		summary.Disclaimer != store.FBSummaryDisclaimer {
 		t.Fatalf("unexpected summary: %+v", summary)
 	}
 
@@ -106,11 +113,12 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 	if err := json.NewDecoder(vidResp.Body).Decode(&vidBody); err != nil {
 		t.Fatalf("decode videos: %v", err)
 	}
-	if vidBody.Count != 6 {
-		t.Fatalf("expected 6 FB videos, got %d", vidBody.Count)
+	if vidBody.Count != 3 || vidBody.Videos[0].VideoID != "v2" || vidBody.Videos[0].AuthorName != "Page v2" ||
+		vidBody.Videos[0].Permalink != "https://www.facebook.com/reel/v2/" || vidBody.Videos[2].ViewsCount != nil {
+		t.Fatalf("unexpected videos: %+v", vidBody)
 	}
 
-	csvResp, err := http.Get(srv.URL + "/api/hashtags/gta/export?format=csv")
+	csvResp, err := http.Get(srv.URL + "/api/hashtags/gta/export?format=csv&platform=facebook")
 	if err != nil {
 		t.Fatalf("GET export csv failed: %v", err)
 	}
@@ -124,12 +132,30 @@ func TestAPIWorkflowMockRunSummaryVideosAndExport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse exported csv: %v", err)
 	}
-	if len(rows) != 7 {
-		t.Fatalf("expected 7 CSV rows (header + 6 videos), got %d", len(rows))
+	if len(rows) != 4 {
+		t.Fatalf("expected 4 CSV rows (header + 3 videos), got %d", len(rows))
+	}
+	if sheet := getXLSXSheet(t, srv.URL+"/api/hashtags/gta/export?format=xlsx&platform=facebook", "hashtag-gta-facebook-views.xlsx"); !strings.Contains(sheet, `<row r="4">`) || strings.Contains(sheet, `<row r="5">`) {
+		t.Fatalf("expected an xlsx sheet with header + 3 videos, got %s", sheet)
+	}
+	if resp, err := http.Get(srv.URL + "/api/hashtags/gta/export?format=pdf&platform=facebook"); err != nil || resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("export pdf = %v %v, want 400", resp, err)
 	}
 
-	if resp.Header.Get("X-Content-Type-Options") != "nosniff" || resp.Header.Get("X-Frame-Options") != "DENY" {
-		t.Fatalf("missing expected security headers: %v", resp.Header)
+	tagResp, err := http.Get(srv.URL + "/api/hashtags?platform=facebook")
+	if err != nil {
+		t.Fatalf("GET hashtags failed: %v", err)
+	}
+	defer tagResp.Body.Close()
+	var tags struct {
+		Hashtags []domain.TrackedHashtag `json:"hashtags"`
+	}
+	if err := json.NewDecoder(tagResp.Body).Decode(&tags); err != nil {
+		t.Fatalf("decode hashtags: %v", err)
+	}
+	if len(tags.Hashtags) != 1 || tags.Hashtags[0].Hashtag != "gta" || tags.Hashtags[0].GrandTotalViews != 1729000 ||
+		tags.Hashtags[0].FacebookViews != 1729000 || tags.Hashtags[0].LastRunStatus != "succeeded" {
+		t.Fatalf("unexpected tracked hashtags: %+v", tags.Hashtags)
 	}
 }
 
@@ -169,10 +195,8 @@ func TestAPITikTokDirectFetchSummaryAndExport(t *testing.T) {
 	defer upstreamTikTok.Close()
 
 	repo := store.NewRepository(db)
-	runner := service.NewRunner(repo, apify.NewClient(""), config.Config{})
-	defer func() { _ = runner.Shutdown(context.Background()) }()
 
-	handler := NewHandler(repo, runner).
+	handler := NewHandler(repo).
 		WithTikTokClient(tiktok.NewClient(upstreamTikTok.URL)).
 		WithTikTokMinInterval(0)
 	srv := httptest.NewServer(NewRouter(handler, RouterOptions{}))
@@ -207,15 +231,6 @@ func TestAPITikTokDirectFetchSummaryAndExport(t *testing.T) {
 		t.Fatalf("statusCode 10205 HTTP status = %d, want 404", respNF.StatusCode)
 	}
 
-	runResp, err := http.Post(srv.URL+"/api/runs", "application/json", bytes.NewBufferString(`{"hashtag":"kuliner","platforms":["tiktok"],"limit":10,"mode":"mock"}`))
-	if err != nil {
-		t.Fatalf("POST /api/runs tiktok failed: %v", err)
-	}
-	runResp.Body.Close()
-	if runResp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("POST /api/runs tiktok status = %d, want 400", runResp.StatusCode)
-	}
-
 	sumResp, err := http.Get(srv.URL + "/api/hashtags/kuliner/summary?platform=tiktok")
 	if err != nil {
 		t.Fatalf("GET tiktok summary failed: %v", err)
@@ -246,6 +261,45 @@ func TestAPITikTokDirectFetchSummaryAndExport(t *testing.T) {
 	if len(rows) != 2 || rows[0][0] != "snapshot_id" || rows[1][4] != "84098188263" {
 		t.Fatalf("unexpected tiktok csv rows: %+v", rows)
 	}
+	if sheet := getXLSXSheet(t, srv.URL+"/api/hashtags/kuliner/export?format=xlsx&platform=tiktok", "hashtag-kuliner-tiktok-views.xlsx"); !strings.Contains(sheet, "<v>84098188263</v>") {
+		t.Fatalf("expected the tiktok xlsx to hold the total views, got %s", sheet)
+	}
+}
+
+func getXLSXSheet(t *testing.T, url, filename string) string {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatalf("GET %s: %v", url, err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s = %d %s", url, resp.StatusCode, body)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {
+		t.Errorf("content type = %q", ct)
+	}
+	if cd := resp.Header.Get("Content-Disposition"); cd != `attachment; filename="`+filename+`"` {
+		t.Errorf("content disposition = %q", cd)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	if err != nil {
+		t.Fatalf("xlsx is not a zip: %v", err)
+	}
+	for _, f := range zr.File {
+		if f.Name == "xl/worksheets/sheet1.xml" {
+			rc, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rc.Close()
+			sheet, _ := io.ReadAll(rc)
+			return string(sheet)
+		}
+	}
+	t.Fatal("xlsx has no sheet")
+	return ""
 }
 
 func TestAPIRateLimitEnforcementAndCooldown(t *testing.T) {
@@ -276,10 +330,8 @@ func TestAPIRateLimitEnforcementAndCooldown(t *testing.T) {
 	}).WithClock(func() time.Time { return now })
 
 	repo := store.NewRepository(db)
-	runner := service.NewRunner(repo, apify.NewClient(""), config.Config{})
-	defer func() { _ = runner.Shutdown(context.Background()) }()
 
-	handler := NewHandler(repo, runner).
+	handler := NewHandler(repo).
 		WithTikTokClient(tiktok.NewClient(upstreamTikTok.URL)).
 		WithRateLimiter(lim).
 		WithTikTokMinInterval(0).
@@ -365,10 +417,8 @@ func TestAPITikTokUnlimitedCacheAndForceRefresh(t *testing.T) {
 
 	lim := ratelimit.NewLimiter(nil).WithClock(func() time.Time { return now })
 	repo := store.NewRepository(db)
-	runner := service.NewRunner(repo, apify.NewClient(""), config.Config{})
-	defer func() { _ = runner.Shutdown(context.Background()) }()
 
-	handler := NewHandler(repo, runner).
+	handler := NewHandler(repo).
 		WithTikTokClient(tiktok.NewClient(upstreamTikTok.URL)).
 		WithRateLimiter(lim).
 		WithTikTokMinInterval(0).
@@ -441,7 +491,7 @@ func TestAPITikTokUnlimitedCacheAndForceRefresh(t *testing.T) {
 	}
 }
 
-func TestAPIFeatureFlagsDisablePlatformsAndMockMode(t *testing.T) {
+func TestAPIFeatureFlagsDisablePlatforms(t *testing.T) {
 	db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "flags-api.db"))
 	if err != nil {
 		t.Fatalf("OpenSQLite error: %v", err)
@@ -455,14 +505,11 @@ func TestAPIFeatureFlagsDisablePlatformsAndMockMode(t *testing.T) {
 	defer upstreamTikTok.Close()
 
 	repo := store.NewRepository(db)
-	runner := service.NewRunner(repo, apify.NewClient(""), config.Config{})
-	defer func() { _ = runner.Shutdown(context.Background()) }()
 
-	ttOnlyHandler := NewHandler(repo, runner).
+	ttOnlyHandler := NewHandler(repo).
 		WithTikTokClient(tiktok.NewClient(upstreamTikTok.URL)).
 		WithTikTokMinInterval(0).
-		WithEnabledPlatforms([]string{"tiktok"}).
-		WithAllowMockMode(false)
+		WithEnabledPlatforms([]string{"tiktok"})
 	ttSrv := httptest.NewServer(NewRouter(ttOnlyHandler, RouterOptions{}))
 	defer ttSrv.Close()
 
@@ -472,14 +519,13 @@ func TestAPIFeatureFlagsDisablePlatformsAndMockMode(t *testing.T) {
 	}
 	defer healthResp.Body.Close()
 	var healthBody struct {
-		EnabledPlatforms []domain.Platform                  `json:"enabledPlatforms"`
-		AllowMockMode    bool                               `json:"allowMockMode"`
+		EnabledPlatforms []domain.Platform                    `json:"enabledPlatforms"`
 		RateLimits       map[domain.Platform]ratelimit.Status `json:"rateLimits"`
 	}
 	if err := json.NewDecoder(healthResp.Body).Decode(&healthBody); err != nil {
 		t.Fatalf("decode /api/health: %v", err)
 	}
-	if len(healthBody.EnabledPlatforms) != 1 || healthBody.EnabledPlatforms[0] != domain.PlatformTikTok || healthBody.AllowMockMode {
+	if len(healthBody.EnabledPlatforms) != 1 || healthBody.EnabledPlatforms[0] != domain.PlatformTikTok {
 		t.Fatalf("unexpected health flags: %+v", healthBody)
 	}
 	if _, ok := healthBody.RateLimits[domain.PlatformInstagram]; ok {
@@ -516,17 +562,12 @@ func TestAPIFeatureFlagsDisablePlatformsAndMockMode(t *testing.T) {
 	assertStatus(http.MethodGet, ttSrv.URL+"/api/hashtags/gta/summary?platform=facebook", "", http.StatusForbidden)
 	assertStatus(http.MethodGet, ttSrv.URL+"/api/hashtags/gta/videos?platform=instagram", "", http.StatusForbidden)
 	assertStatus(http.MethodGet, ttSrv.URL+"/api/hashtags/gta/export?platform=instagram", "", http.StatusForbidden)
-	assertStatus(http.MethodPost, ttSrv.URL+"/api/runs", `{"hashtag":"gta","platforms":["instagram"],"limit":10,"mode":"mock"}`, http.StatusForbidden)
-	assertStatus(http.MethodPost, ttSrv.URL+"/api/runs", `{"hashtag":"gta","platforms":["instagram"],"limit":10,"mode":"live"}`, http.StatusForbidden)
-	assertStatus(http.MethodPost, ttSrv.URL+"/api/runs", `{"hashtag":"gta","limit":10,"mode":"live"}`, http.StatusForbidden)
 	assertStatus(http.MethodPost, ttSrv.URL+"/api/tiktok/fetch", `{"hashtag":"kuliner"}`, http.StatusOK)
 
-	igOnlyHandler := NewHandler(repo, runner).
-		WithEnabledPlatforms([]string{"instagram"}).
-		WithAllowMockMode(false)
+	igOnlyHandler := NewHandler(repo).
+		WithEnabledPlatforms([]string{"instagram"})
 	igSrv := httptest.NewServer(NewRouter(igOnlyHandler, RouterOptions{}))
 	defer igSrv.Close()
 
-	assertStatus(http.MethodPost, igSrv.URL+"/api/runs", `{"hashtag":"gta","platforms":["instagram"],"limit":10,"mode":"mock"}`, http.StatusForbidden)
 	assertStatus(http.MethodPost, igSrv.URL+"/api/tiktok/fetch", `{"hashtag":"kuliner"}`, http.StatusForbidden)
 }

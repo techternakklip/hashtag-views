@@ -1,7 +1,3 @@
--- Instagram, read by our own engine (session cookie of the dummy account, GraphQL).
--- Times are INTEGER Unix seconds, UTC. Never a URL, a header, a body or the cookie.
-
--- One row per request sent to Instagram. ig-probe reports the last 24 hours from here.
 CREATE TABLE IF NOT EXISTS ig_request_log (
 	id          INTEGER PRIMARY KEY,
 	endpoint    TEXT    NOT NULL,
@@ -14,8 +10,6 @@ CREATE TABLE IF NOT EXISTS ig_request_log (
 
 CREATE INDEX IF NOT EXISTS idx_ig_request_log_created_at ON ig_request_log (created_at);
 
--- One row per run a person starts. Up to 3 runs go at once; the rest wait, oldest first.
--- status: queued, running, succeeded, stopped, failed.
 CREATE TABLE IF NOT EXISTS ig_run (
 	id                INTEGER PRIMARY KEY,
 	hashtag           TEXT    NOT NULL,
@@ -44,11 +38,6 @@ CREATE TABLE IF NOT EXISTS ig_run (
 CREATE INDEX IF NOT EXISTS idx_ig_run_status_created_at ON ig_run (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_ig_run_hashtag_created_at ON ig_run (hashtag, created_at);
 
--- What one run read of one Reel. Append-only: the total of a hashtag at time T is the sum,
--- over every code, of its latest counted snapshot at or before T.
--- play_count is NULL when not read, never 0 in its place.
--- status: counted, views_hidden, private, not_found, limit_reached, blocked, unreachable, cancelled.
--- source: search (found by this run's search) or refresh (known, seen again on a crawled page).
 CREATE TABLE IF NOT EXISTS ig_reel_snapshot (
 	id             INTEGER PRIMARY KEY,
 	run_id         INTEGER NOT NULL REFERENCES ig_run (id),

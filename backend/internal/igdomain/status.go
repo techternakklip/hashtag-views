@@ -21,6 +21,7 @@ const (
 	StopRateLimited          StopReason = "rate_limited"
 	StopUnrecognizedResponse StopReason = "unrecognized_response"
 	StopUnreachable          StopReason = "unreachable"
+	StopServerError          StopReason = "server_error"
 	StopCancelled            StopReason = "cancelled"
 )
 

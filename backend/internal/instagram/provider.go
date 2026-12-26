@@ -73,6 +73,7 @@ var (
 	ErrNotFound      = errors.New("instagram: media not found")
 	ErrPrivate       = errors.New("instagram: owner is private")
 	ErrUnreachable   = errors.New("instagram: unreachable")
+	ErrServerError   = errors.New("instagram: server error (HTTP 5xx)")
 	ErrStopRequested = errors.New("instagram: run stopped by a person")
 )
 

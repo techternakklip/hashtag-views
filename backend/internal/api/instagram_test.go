@@ -67,7 +67,7 @@ func newIGWorld(t *testing.T, configure func(h *Handler) *Handler) *igWorld {
 	limits := engine.Limits{StopSearchAfterEmptyPages: 5, StopProfileAfterEmptyPages: 25}
 	runner := service.NewIGRunner(repo, func() service.IGRunProvider { return p }, limits)
 
-	handler := NewHandler(repo, service.NewRunnerWithProviders(repo, nil, nil, false))
+	handler := NewHandler(repo)
 	handler = configure(handler)
 	srv := httptest.NewServer(NewRouter(handler, RouterOptions{AllowedOrigin: "http://localhost:5173"}))
 	t.Cleanup(srv.Close)
@@ -396,7 +396,7 @@ func TestIGHealthReportsNoApifyRateLimitForInstagram(t *testing.T) {
 	if _, ok := limits["instagram"]; ok {
 		t.Errorf("rateLimits = %v, want no instagram entry: Instagram runs are paced by the engine, not this limiter", limits)
 	}
-	if _, ok := limits["facebook"]; !ok {
-		t.Errorf("rateLimits = %v, want facebook still limited", limits)
+	if _, ok := limits["facebook"]; ok {
+		t.Errorf("rateLimits = %v, want no facebook entry: Facebook moved off Apify to its own engine", limits)
 	}
 }

@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react';
-import { fetchInstagramHashtag } from '../api/client';
-import type { IGHashtagOverview } from '../types';
+import { fetchEngineHashtag } from '../api/client';
+import type { EnginePlatform, IGHashtagOverview } from '../types';
+import { formatPlatformLabel } from '../utils/format';
 
 type OverviewState =
   | { status: 'loading' }
   | { status: 'success'; overview: IGHashtagOverview }
   | { status: 'failure'; message: string };
 
-export function useInstagramOverview(tag: string, reloadKey: number) {
+export function useInstagramOverview(tag: string, reloadKey: number, platform: EnginePlatform = 'instagram') {
   const [state, setState] = useState<OverviewState>({ status: 'loading' });
   const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    // A reload keeps what is shown until the new answer is in, so the Reels
-    // list (and its filter) stays put. A new tag remounts the results.
     setState((prev) => (prev.status === 'success' ? prev : { status: 'loading' }));
-    fetchInstagramHashtag(tag, controller.signal)
+    fetchEngineHashtag(platform, tag, controller.signal)
       .then((overview) => {
         if (!controller.signal.aborted) setState({ status: 'success', overview });
       })
@@ -24,11 +23,11 @@ export function useInstagramOverview(tag: string, reloadKey: number) {
         if (controller.signal.aborted) return;
         setState((prev) => (prev.status === 'success' ? prev : {
           status: 'failure',
-          message: err instanceof Error ? err.message : 'Gagal memuat hasil Instagram.',
+          message: err instanceof Error ? err.message : `Gagal memuat hasil ${formatPlatformLabel(platform)}.`,
         }));
       });
     return () => controller.abort();
-  }, [tag, reloadKey, retryTick]);
+  }, [tag, reloadKey, retryTick, platform]);
 
   return { state, retry: () => setRetryTick((n) => n + 1) };
 }

@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	SummaryDisclaimer       = "Metrik dihitung dari TOTAL VIEWS video/Reels publik asli (bukan reach/impressions) pada sampel terindeks sesuai limit penarikan. Video Facebook tanpa angka views publik dipisahkan ke counter missing views."
-	TikTokDirectDisclaimer  = "Data asli langsung dari TikTok (total video dan total views kumulatif hashtag tersebut di TikTok)."
+	SummaryDisclaimer      = "Metrik dihitung dari TOTAL VIEWS video/Reels publik asli (bukan reach/impressions) pada sampel terindeks sesuai limit penarikan. Video Facebook tanpa angka views publik dipisahkan ke counter missing views."
+	TikTokDirectDisclaimer = "Data asli langsung dari TikTok (total video dan total views kumulatif hashtag tersebut di TikTok)."
 )
 
 type Repository struct {
@@ -182,16 +182,16 @@ func (r *Repository) CountSuccessfulRunsForPlatform(ctx context.Context, hashtag
 		whereClause += " AND platforms LIKE ?"
 		args = append(args, platformJSONPattern(platform))
 	} else {
-		whereClause += " AND " + notInstagramOnlyRun
+		whereClause += " AND " + notMetaOnlyRun
 	}
 	var count int
 	err := r.db.QueryRowContext(ctx, fmt.Sprintf(`SELECT COUNT(*) FROM hashtag_runs WHERE %s`, whereClause), args...).Scan(&count)
 	return count, err
 }
 
-// notInstagramOnlyRun leaves out the old Apify Instagram-only runs: Instagram
-// now has its own engine and tables, so its old runs belong to no view.
-const notInstagramOnlyRun = `platforms <> '["instagram"]'`
+const notMetaOnlyRun = `instr(platforms, '"tiktok"') > 0`
+
+const notMetaVideo = `platform NOT IN ('instagram', 'facebook')`
 
 func platformJSONPattern(p domain.Platform) string {
 	return fmt.Sprintf("%%\"%s\"%%", p)
@@ -219,6 +219,9 @@ func (r *Repository) GetHashtagSummaryByPlatform(ctx context.Context, hashtag st
 	if platform == domain.PlatformInstagram {
 		return r.igSummary(ctx, hashtag)
 	}
+	if platform == domain.PlatformFacebook {
+		return r.fbSummary(ctx, hashtag)
+	}
 
 	summary := domain.HashtagSummary{
 		Hashtag: hashtag,
@@ -237,7 +240,7 @@ func (r *Repository) GetHashtagSummaryByPlatform(ctx context.Context, hashtag st
 		whereClause += " AND v.platform = ?"
 		args = append(args, string(platform))
 	} else {
-		whereClause += " AND v.platform <> 'instagram'"
+		whereClause += " AND v." + notMetaVideo
 	}
 
 	query := fmt.Sprintf(`
@@ -327,7 +330,7 @@ func (r *Repository) populateDelta(ctx context.Context, summary *domain.HashtagS
 		whereClause += " AND platforms LIKE ?"
 		args = append(args, platformJSONPattern(platform))
 	} else {
-		whereClause += " AND " + notInstagramOnlyRun
+		whereClause += " AND " + notMetaOnlyRun
 	}
 
 	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`
@@ -377,7 +380,7 @@ func (r *Repository) cumulativeTotalsAsOfRun(ctx context.Context, hashtag string
 		whereClause += " AND platform = ?"
 		args = append(args, string(platform))
 	} else {
-		whereClause += " AND platform <> 'instagram'"
+		whereClause += " AND " + notMetaVideo
 	}
 
 	query := fmt.Sprintf(`
@@ -448,7 +451,7 @@ func (r *Repository) listRunHistory(ctx context.Context, hashtag string, platfor
 				raw_items_count, video_items_count, skipped_non_video_count,
 				missing_views_count, total_views_snapshot, error_message, started_at, finished_at
 			FROM hashtag_runs
-			WHERE hashtag = ? AND `+notInstagramOnlyRun+`
+			WHERE hashtag = ? AND `+notMetaOnlyRun+`
 			ORDER BY id DESC
 			LIMIT ?
 		`, hashtag, limit)
@@ -479,6 +482,9 @@ func (r *Repository) ListHashtagVideos(ctx context.Context, hashtag string, opts
 	if opts.Platform == string(domain.PlatformInstagram) {
 		return r.igVideos(ctx, hashtag, opts)
 	}
+	if opts.Platform == string(domain.PlatformFacebook) {
+		return r.fbVideos(ctx, hashtag, opts)
+	}
 	var whereClauses []string
 	args := []any{hashtag}
 	whereClauses = append(whereClauses, "rn = 1")
@@ -489,7 +495,7 @@ func (r *Repository) ListHashtagVideos(ctx context.Context, hashtag string, opts
 		whereClauses = append(whereClauses, "platform = ?")
 		args = append(args, opts.Platform)
 	} else {
-		whereClauses = append(whereClauses, "platform <> 'instagram'")
+		whereClauses = append(whereClauses, notMetaVideo)
 	}
 
 	if q := strings.TrimSpace(opts.Search); q != "" {
@@ -562,9 +568,9 @@ func (r *Repository) ListHashtagVideos(ctx context.Context, hashtag string, opts
 	var result []domain.VideoViewRow
 	for rows.Next() {
 		var (
-			item                      domain.VideoViewRow
-			plat                      string
-			views, likes, comments    sql.NullInt64
+			item                   domain.VideoViewRow
+			plat                   string
+			views, likes, comments sql.NullInt64
 		)
 		if err := rows.Scan(
 			&plat,
@@ -608,6 +614,9 @@ func (r *Repository) ListTrackedHashtagsByPlatform(ctx context.Context, platform
 	if platform == domain.PlatformInstagram {
 		return r.igTrackedHashtags(ctx)
 	}
+	if platform == domain.PlatformFacebook {
+		return r.fbTrackedHashtags(ctx)
+	}
 
 	var (
 		runFilter   string
@@ -620,8 +629,8 @@ func (r *Repository) ListTrackedHashtagsByPlatform(ctx context.Context, platform
 		videoFilter = "WHERE platform = ?"
 		args = []any{like, string(platform), string(platform), like}
 	} else {
-		runFilter = "WHERE " + notInstagramOnlyRun
-		videoFilter = "WHERE platform <> 'instagram'"
+		runFilter = "WHERE " + notMetaOnlyRun
+		videoFilter = "WHERE " + notMetaVideo
 	}
 
 	query := fmt.Sprintf(`

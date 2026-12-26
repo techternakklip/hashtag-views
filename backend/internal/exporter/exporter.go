@@ -128,7 +128,6 @@ func compactNewlines(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// sanitizeSpreadsheetCell prevents CSV formula injection when opened in Excel/Sheets.
 func sanitizeSpreadsheetCell(s string) string {
 	if s == "" {
 		return ""

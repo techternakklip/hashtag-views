@@ -1,4 +1,6 @@
 import { useInstagramHistory } from '../../hooks/useInstagramHistory';
+import type { EnginePlatform } from '../../types';
+import { viewsText } from '../../utils/engine';
 import { formatDateTime, formatNumber } from '../../utils/format';
 import { IG_RUN_STATUS_LABELS, igStopReasonText } from '../../utils/instagramText';
 
@@ -6,12 +8,15 @@ export function InstagramHistory({
   tag,
   reloadKey,
   onMonitor,
+  platform = 'instagram',
 }: {
   tag: string;
   reloadKey: string;
   onMonitor: (id: number) => void;
+  platform?: EnginePlatform;
 }) {
-  const { status, runs, errorMsg, retry } = useInstagramHistory(tag, reloadKey);
+  const { status, runs, errorMsg, retry } = useInstagramHistory(tag, reloadKey, platform);
+  const rounded = platform === 'facebook';
 
   return (
     <section className="glass-card overflow-hidden rounded-[28px]">
@@ -44,7 +49,7 @@ export function InstagramHistory({
                   <td className="p-2.5">
                     <p className="font-medium">{IG_RUN_STATUS_LABELS[run.status]}</p>
                     {run.status === 'stopped' && (
-                      <p className="mt-1 text-zinc-600">{igStopReasonText(run.stopReason).reason}</p>
+                      <p className="mt-1 text-zinc-600">{igStopReasonText(run.stopReason, platform).reason}</p>
                     )}
                     {run.status === 'failed' && run.errorMessage && (
                       <p className="mt-1 text-rose-800">{run.errorMessage}</p>
@@ -60,9 +65,9 @@ export function InstagramHistory({
                   </td>
                   <td className="py-3 pl-3 pr-6 text-right tabular-nums">
                     {run.status === 'stopped' && run.counted > 0 ? (
-                      <>{formatNumber(run.viewsRead)} <span className="text-zinc-600">sebagian</span></>
+                      <>{viewsText(run.viewsRead, rounded, formatNumber)} <span className="text-zinc-600">sebagian</span></>
                     ) : run.totalAfter !== null && run.reelsAfter > 0 ? (
-                      <>{formatNumber(run.totalAfter)} <span className="text-zinc-600">akumulasi</span></>
+                      <>{viewsText(run.totalAfter, rounded, formatNumber)} <span className="text-zinc-600">akumulasi</span></>
                     ) : '—'}
                   </td>
                 </tr>

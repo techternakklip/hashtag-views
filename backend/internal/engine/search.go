@@ -55,7 +55,6 @@ func searchReels(ctx context.Context, p instagram.Provider, tag string, limits L
 			break
 		}
 		if result.EndCursor == cursor || cursors[result.EndCursor] {
-			// Instagram sent a cursor it already sent: the next pages would repeat.
 			break
 		}
 		cursors[cursor] = true

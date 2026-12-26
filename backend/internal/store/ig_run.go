@@ -80,10 +80,8 @@ func scanIGRun(row rowScanner) (IGRunRow, error) {
 	return r, err
 }
 
-// IGMaxOpenRuns caps the runs that are queued or running at once.
 const IGMaxOpenRuns = 20
 
-// ErrIGQueueFull means IGMaxOpenRuns runs are already queued or running.
 var ErrIGQueueFull = errors.New("the instagram queue is full")
 
 func (r *Repository) IGCreateRun(ctx context.Context, hashtag string, createdAt int64) (int64, bool, error) {
@@ -108,7 +106,6 @@ func (r *Repository) IGCreateRun(ctx context.Context, hashtag string, createdAt 
 	res, err := tx.ExecContext(ctx, `INSERT INTO ig_run (hashtag, status, created_at) VALUES (?, 'queued', ?)`,
 		hashtag, createdAt)
 	if isUniqueViolation(err) {
-		// idx_ig_run_one_open_per_hashtag: another start of this hashtag won.
 		return 0, false, nil
 	}
 	if err != nil {

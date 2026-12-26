@@ -1,4 +1,6 @@
 export type Platform = 'instagram' | 'facebook' | 'tiktok';
+
+export type EnginePlatform = 'instagram' | 'facebook';
 export type RunMode = 'live' | 'mock' | 'direct';
 export type RunStatus = 'running' | 'completed' | 'partial' | 'failed';
 
@@ -19,27 +21,16 @@ export interface RateLimitStatus {
 
 export interface RateLimitsResponse {
   serverTime: string;
-  // Instagram has no Apify quota, so the server leaves it out.
   limits: Partial<Record<Platform, RateLimitStatus>>;
 }
 
 export interface HealthResponse {
   status: string;
-  hasApifyToken: boolean;
   enabledPlatforms?: Platform[];
-  allowMockMode?: boolean;
   metricFocus: string;
   databaseEngine: string;
   serverTime?: string;
   rateLimits?: Partial<Record<Platform, RateLimitStatus>>;
-}
-
-export interface RunOptions {
-  hashtag: string;
-  platforms: Platform[];
-  limit: number;
-  mode: RunMode;
-  enrichFb: boolean;
 }
 
 export interface RunRecord {
@@ -91,24 +82,6 @@ export interface TikTokFetchResponse {
   cacheExpiresAt?: string;
 }
 
-export interface VideoViewRow {
-  platform: Platform;
-  hashtag: string;
-  videoId: string;
-  permalink: string;
-  authorName: string;
-  caption: string;
-  mediaType: string;
-  publishedAt: string;
-  viewsCount: number | null;
-  viewsSource: string;
-  likesCount: number | null;
-  commentsCount: number | null;
-  firstSeenAt: string;
-  lastSeenAt: string;
-  lastFetchedAt: string;
-}
-
 export interface TrackedHashtag {
   hashtag: string;
   grandTotalViews: number;
@@ -130,6 +103,7 @@ export type IGStopReason =
   | 'rate_limited'
   | 'unrecognized_response'
   | 'unreachable'
+  | 'server_error'
   | 'cancelled';
 
 export interface IGRun {
@@ -179,6 +153,7 @@ export interface IGTotalReel {
   caption: string;
   takenAt: string;
   views: number | null;
+  viewsLabel?: string | null;
   countedAt: string | null;
   status: string;
   checkedAt: string;
@@ -190,6 +165,7 @@ export interface IGTotal {
   hashtag: string;
   at: string;
   totalViews: number;
+  rounded?: boolean;
   counted: number;
   stale: number;
   leftOut: Record<string, number>;

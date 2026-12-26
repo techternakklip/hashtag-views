@@ -41,7 +41,6 @@ export function formatDelta(n: number | null | undefined): string {
   return `${prefix}${idNumberFmt.format(n)}`;
 }
 
-// One formatter for every date: making one per call is slow in long lists.
 const dateTimeFormat = new Intl.DateTimeFormat('id-ID', {
   day: '2-digit',
   month: 'short',

@@ -370,6 +370,20 @@ func TestInstagramUnreachableStopsTheRun(t *testing.T) {
 	assertReels(t, result, map[string]want{"DgYIAlyBaZ5": leftOut(igdomain.ReelUnreachable)})
 }
 
+func TestInstagramServerErrorStopsTheRunAsServerErrorNotUnreachable(t *testing.T) {
+	w := newWorld(t)
+	w.search("", "", reel("DgYIAlyBaZ5", 4042015890504787577, adelheid))
+	w.p.Fail(instagram.EndpointProfileReels, instagram.ProfileReelsKey(adelheid.ID, ""), instagram.ErrServerError)
+
+	result := w.run(defaultLimits)
+
+	if result.StopReason != igdomain.StopServerError {
+		t.Errorf("stop reason = %q, want server_error", result.StopReason)
+	}
+
+	assertReels(t, result, map[string]want{"DgYIAlyBaZ5": leftOut(igdomain.ReelUnreachable)})
+}
+
 func TestAnErrorOfOurOwnIsReturnedNotTurnedIntoAStop(t *testing.T) {
 	w := newWorld(t)
 	w.search("", "", reel("DgYIAlyBaZ5", 4042015890504787577, adelheid))

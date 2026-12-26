@@ -25,8 +25,6 @@ func NormalizeHashtag(raw string) (string, error) {
 	}
 
 	for _, r := range cleaned {
-		// The same characters as an Instagram hashtag (igdomain): letters,
-		// combining marks, numbers and _.
 		if unicode.IsLetter(r) || unicode.IsMark(r) || unicode.IsNumber(r) || r == '_' {
 			continue
 		}
